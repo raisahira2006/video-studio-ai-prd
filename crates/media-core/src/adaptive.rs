@@ -363,6 +363,16 @@ pub fn effective_weight(prior: f64, observed: f64, n: u32, k: f64) -> WeightResu
     }
 }
 
+/// Hasil perbandingan dua jendela dengan jumlah sampelnya.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowComparison {
+    pub baseline: f64,
+    pub current: f64,
+    pub n_current: u32,
+    pub n_baseline: u32,
+}
+
 /// Eksperimen baca metrik dengan jendela waktu sama (AD-10).
 pub fn compare_windows(
     conn: &Connection,
@@ -372,7 +382,12 @@ pub fn compare_windows(
     end: &str,
     baseline_start: &str,
     baseline_end: &str,
-) -> Result<(f64, f64), AdaptiveError> {
+) -> Result<WindowComparison, AdaptiveError> {
+    // Nama kolom diinterpolasi ke SQL, jadi HARUS dari daftar putih. Tanpa ini
+    // `metric` dari pemanggil luar (IPC/UI) menjadi celah SQL injection.
+    if !METRIC_FIELDS.contains(&metric) {
+        return Err(AdaptiveError::Sqlite(format!("E_METRIC_UNKNOWN: {metric}")));
+    }
     let avg = |s: &str, e: &str| -> Result<(f64, u32), AdaptiveError> {
         let sql = format!(
             "SELECT AVG({metric}), COUNT({metric}) FROM video_metric
@@ -384,8 +399,14 @@ pub fn compare_windows(
     };
     let (cur, n_cur) = avg(start, end)?;
     let (base, n_base) = avg(baseline_start, baseline_end)?;
-    let _ = (n_cur, n_base);
-    Ok((base, cur))
+    // Jumlah sampel WAJIB ikut dilaporkan: perbandingan tanpa n mudah
+    // disalahartikan sebagai bukti (dan AD-05 bergantung pada n).
+    Ok(WindowComparison {
+        baseline: base,
+        current: cur,
+        n_current: n_cur,
+        n_baseline: n_base,
+    })
 }
 
 /// Bukti kerangka untuk sebuah sinyal.

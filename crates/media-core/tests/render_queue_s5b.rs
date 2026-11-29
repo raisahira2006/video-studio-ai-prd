@@ -458,3 +458,49 @@ fn at_most_one_unit_runs_at_a_time_per_job() {
     render_queue::run_job(&mut conn, "jc", &mut probe, &RunControl::default()).unwrap();
     assert_eq!(probe.max_seen, 1, "lebih dari satu unit berjalan bersamaan");
 }
+
+/// Review S12: "selesai" diukur dari `done`, bukan `done + skipped`.
+///
+/// `Skipped` bisa berarti "tidak diperlukan" (sah) ATAU "tidak sempat dikerjakan"
+/// karena pembatalan (job sudah `cancelled`, jadi tidak salah). Tetapi bila
+/// SELURUH unit di-skip pada job yang tidak dibatalkan, job tidak boleh
+/// dilaporkan `completed` seolah-olah video terbentuk — tidak ada satu pun
+/// artefak untuk dirakit.
+#[test]
+fn all_units_skipped_without_cancel_does_not_report_completed() {
+    let mut conn = setup("allskipped");
+    make_job(&mut conn, "j1", 2);
+    let mut exec = FakeExec::new(vec![
+        UnitOutcome::Skipped("tidak perlu".into()),
+        UnitOutcome::Skipped("tidak perlu".into()),
+    ]);
+    let st = render_queue::run_job(&mut conn, "j1", &mut exec, &RunControl::default()).unwrap();
+    assert_eq!(
+        st,
+        JobState::Failed,
+        "tanpa satu pun artefak, job tidak boleh completed"
+    );
+    let msg: Option<String> = conn
+        .query_row(
+            "SELECT error_message FROM render_job WHERE id='j1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let msg = msg.unwrap_or_default();
+    assert!(
+        msg.contains("tidak ada satu pun"),
+        "pesannya harus jelas: {msg}"
+    );
+}
+
+/// Kontrol positif: sebagian selesai + sebagian di-skip tetap `completed`
+/// (perilaku yang diuji sebelumnya harus tetap).
+#[test]
+fn partial_skip_with_some_done_still_completes() {
+    let mut conn = setup("partialskip");
+    make_job(&mut conn, "j1", 2);
+    let mut exec = FakeExec::new(vec![done(), UnitOutcome::Skipped("tidak perlu".into())]);
+    let st = render_queue::run_job(&mut conn, "j1", &mut exec, &RunControl::default()).unwrap();
+    assert_eq!(st, JobState::Completed);
+}

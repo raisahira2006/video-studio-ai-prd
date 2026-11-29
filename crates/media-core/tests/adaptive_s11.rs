@@ -285,7 +285,7 @@ fn comparison_uses_equal_length_windows() {
         );
     }
     // Rentang 30 hari yang akan menggeser hasil bila dipakai (0.40 x banyak).
-    let (base, cur) = adaptive::compare_windows(
+    let first = adaptive::compare_windows(
         &conn,
         "a1",
         "view_3s_rate",
@@ -296,15 +296,19 @@ fn comparison_uses_equal_length_windows() {
     )
     .unwrap();
     assert_eq!(
-        cur, 0.0,
+        first.current, 0.0,
         "arm_id belum dipakai di metrik → 0 hasil (data belum tertaut)"
     );
-    let _ = (base, cur);
+    assert_eq!(
+        (first.n_current, first.n_baseline),
+        (0, 0),
+        "sampel nol harus dilaporkan, bukan disembunyikan"
+    );
 
     // Tautkan metrik ke arm lalu bandingkan.
     conn.execute("UPDATE video_metric SET arm_id='a1'", [])
         .unwrap();
-    let (base2, cur2) = adaptive::compare_windows(
+    let w = adaptive::compare_windows(
         &conn,
         "a1",
         "view_3s_rate",
@@ -314,8 +318,13 @@ fn comparison_uses_equal_length_windows() {
         "2026-11-08",
     )
     .unwrap();
-    assert!((base2 - 0.40).abs() < 1e-9, "baseline {base2}");
-    assert!((cur2 - 0.60).abs() < 1e-9, "periode baru {cur2}");
+    assert!((w.baseline - 0.40).abs() < 1e-9, "baseline {}", w.baseline);
+    assert!(
+        (w.current - 0.60).abs() < 1e-9,
+        "periode baru {}",
+        w.current
+    );
+    assert_eq!((w.n_baseline, w.n_current), (7, 7), "jendela 7v7: {w:?}");
 }
 
 // ----------------------------------------------------------- revisi (AD-07/08)
@@ -446,4 +455,31 @@ fn evidence_records_confidence_and_alpha() {
         )
         .unwrap();
     assert_eq!(conf2, "low");
+}
+
+/// Cacat yang ditemukan saat review S12: `metric` diinterpolasi ke SQL.
+/// Nama kolom dari pemanggil luar harus ditolak bila bukan kolom yang dikenal.
+#[test]
+fn unknown_metric_name_is_rejected_before_touching_sql() {
+    let conn = setup("inject");
+    let e = adaptive::compare_windows(
+        &conn,
+        "a1",
+        "views) FROM video_metric; DROP TABLE video_metric; --",
+        "2026-11-01",
+        "2026-11-08",
+        "2026-10-01",
+        "2026-10-08",
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("E_METRIC_UNKNOWN"), "{e}");
+    // Tabel masih ada.
+    let n: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name='video_metric'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(n, 1);
 }

@@ -469,8 +469,10 @@ pub fn first_run(
     api_key_present: bool,
     library_writable: bool,
 ) -> FirstRunReport {
-    // Reuse preflight agar tidak ada dua kebenaran tentang binari.
-    let rep = preflight(Os::Linux, facts);
+    // first-run TIDAK memakai preflight: preflight menilai OS/arch/disk untuk
+    // installer, sedangkan first-run menilai runtime pengguna. Menghitungnya
+    // lalu membuang hasilnya (versi sebelumnya) hanya menyamarkan itu.
+
     let ffmpeg = facts.ffmpeg_path.is_some();
     let mut disabled = Vec::new();
     let mut banners = Vec::new();
@@ -491,7 +493,6 @@ pub fn first_run(
     if !library_writable {
         banners.push("Folder library tidak dapat ditulis: periksa izin folder.".into());
     }
-    let _ = rep;
     FirstRunReport {
         can_render: ffmpeg,
         has_api_key: api_key_present,

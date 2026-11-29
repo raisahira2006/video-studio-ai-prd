@@ -246,6 +246,20 @@ pub fn run_job<E: UnitExecutor>(
     }
 
     let counts = queue::unit_counts(conn, job_id)?;
+    // "Selesai" diukur dari artefak yang benar-benar jadi (`done`). Bila semua
+    // unit ter-skip pada job yang tidak dibatalkan, tidak ada yang bisa dirakit —
+    // melaporkan `completed` akan menipu gate berikutnya.
+    if counts.done == 0 && counts.total() > 0 {
+        conn.execute(
+            "UPDATE render_job SET error_message = ?2 WHERE id = ?1",
+            params![
+                job_id,
+                "E_NO_OUTPUT: tidak ada satu pun unit selesai (semua di-skip)"
+            ],
+        )?;
+        queue::transition_job(conn, job_id, JobState::Failed)?;
+        return Ok(JobState::Failed);
+    }
     let next = if counts.failed > 0 {
         JobState::Failed
     } else if counts.queued > 0 || counts.running > 0 {

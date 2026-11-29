@@ -368,7 +368,7 @@ pub struct SlotStatus {
 }
 
 pub fn template_slots(conn: &Connection, project_id: &str) -> Result<Vec<SlotStatus>, AssetError> {
-    let (slots_json, tpl_ratio, category_id, tpl_category): (
+    let (slots_json, _tpl_ratio, category_id, tpl_category): (
         String,
         String,
         String,
@@ -400,7 +400,6 @@ pub fn template_slots(conn: &Connection, project_id: &str) -> Result<Vec<SlotSta
     for r in rows {
         filled.push(r?);
     }
-    let _ = tpl_ratio;
     Ok(slots
         .into_iter()
         .map(|slot| {

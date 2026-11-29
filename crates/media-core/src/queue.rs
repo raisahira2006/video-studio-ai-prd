@@ -299,17 +299,15 @@ pub fn transition_unit(conn: &Connection, unit_id: &str, to: UnitState) -> Resul
             to: to.as_str().into(),
         });
     }
-    let (extra, extra_sql) = match to {
-        UnitState::Running => (
-            "",
-            ", started_at = COALESCE(started_at, strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
-        ),
-        UnitState::Done | UnitState::Failed | UnitState::Skipped => {
-            ("", ", finished_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')")
+    let extra_sql = match to {
+        UnitState::Running => {
+            ", started_at = COALESCE(started_at, strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
         }
-        UnitState::Queued => ("", ", started_at = NULL"),
+        UnitState::Done | UnitState::Failed | UnitState::Skipped => {
+            ", finished_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')"
+        }
+        UnitState::Queued => ", started_at = NULL",
     };
-    let _ = extra;
     conn.execute(
         &format!("UPDATE render_unit SET state = ?1{extra_sql} WHERE id = ?2"),
         params![to.as_str(), unit_id],
