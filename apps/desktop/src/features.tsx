@@ -231,6 +231,9 @@ export function Wizard({ projectId, onChanged }: { projectId: string; onChanged:
         )}
       </fieldset>
 
+      <LibraryPanel projectId={projectId} onApplied={reloadAll} />
+      <ExportPanel projectId={projectId} />
+
       <button type="button" onClick={reloadAll}>
         Muat ulang
       </button>
@@ -269,5 +272,119 @@ export function NewProject({ workspaceId, onCreated }: { workspaceId: string; on
       </button>
       {err && <p className="warn small">{err}</p>}
     </form>
+  )
+}
+
+/** Library (LIB-08/09): cari & terapkan script dari library ke proyek. */
+export function LibraryPanel({ projectId, onApplied }: { projectId: string; onApplied: () => void }) {
+  const [q, setQ] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const items = useAsync(
+    () => invoke<{ id: string; name: string; wordCount: number; estDurationS: number; useCount: number }[]>(
+      'library_scripts_search',
+      { query: q || null, limit: 50 },
+    ),
+    [q],
+  )
+
+  return (
+    <fieldset>
+      <legend>Library script</legend>
+      <input placeholder="Cari isi script…" value={q} onChange={(e) => setQ(e.target.value)} />
+      {err && <p className="warn small">{err}</p>}
+      <ul className="small">
+        {(items.value ?? []).map((it) => (
+          <li key={it.id}>
+            <strong>{it.name}</strong>{' '}
+            <span className="muted">
+              {it.wordCount} kata · ~{it.estDurationS}s · dipakai {it.useCount}×
+            </span>{' '}
+            <button
+              type="button"
+              onClick={() =>
+                invoke('library_apply_script', { libraryId: it.id, projectId })
+                  .then(() => {
+                    setErr(null)
+                    onApplied()
+                  })
+                  .catch((e: unknown) => setErr(String(e)))
+              }
+            >
+              Pakai
+            </button>
+          </li>
+        ))}
+      </ul>
+      {(items.value ?? []).length === 0 && <p className="muted small">Belum ada script di library.</p>}
+    </fieldset>
+  )
+}
+
+/** Ekspor varian (EXP-01..04): rasio + disclosure; server memverifikasi hasil. */
+export function ExportPanel({ projectId }: { projectId: string }) {
+  const [ratios, setRatios] = useState<string[]>(['9:16'])
+  const [platform, setPlatform] = useState('tiktok')
+  const [disclosure, setDisclosure] = useState('')
+  const [aiLevel, setAiLevel] = useState(0)
+  const [out, setOut] = useState<string[] | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+
+  const toggle = (r: string) =>
+    setRatios((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]))
+
+  return (
+    <fieldset>
+      <legend>Ekspor varian</legend>
+      <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
+        <option value="tiktok">TikTok</option>
+        <option value="youtube_shorts">YouTube Shorts</option>
+        <option value="instagram">Instagram</option>
+        <option value="shopee_video">Shopee Video</option>
+      </select>
+      {['9:16', '1:1', '16:9'].map((r) => (
+        <label key={r} className="small">
+          <input type="checkbox" checked={ratios.includes(r)} onChange={() => toggle(r)} /> {r}
+        </label>
+      ))}
+      <label className="small">
+        AI Level{' '}
+        <select value={aiLevel} onChange={(e) => setAiLevel(Number(e.target.value))}>
+          <option value={0}>0 (tanpa AI)</option>
+          <option value={1}>1</option>
+          <option value={2}>2 (butuh label)</option>
+        </select>
+      </label>
+      {aiLevel === 2 && (
+        // Server menolak ekspor L2 tanpa disclosure; UI hanya meneruskan.
+        <input placeholder="Teks label AI (wajib untuk L2)" value={disclosure} onChange={(e) => setDisclosure(e.target.value)} />
+      )}
+      <button
+        type="button"
+        disabled={ratios.length === 0}
+        onClick={() =>
+          invoke<string[]>('export_variants', {
+            input: { projectId, platform, ratios, disclosure: disclosure || null, aiLevel },
+          })
+            .then((files) => {
+              setErr(null)
+              setOut(files)
+            })
+            .catch((e: unknown) => {
+              setOut(null)
+              setErr(String(e))
+            })
+        }
+      >
+        Ekspor
+      </button>
+      {err && <p className="warn small">{err}</p>}
+      {out && (
+        <ul className="small mono">
+          {out.map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+      )}
+    </fieldset>
   )
 }

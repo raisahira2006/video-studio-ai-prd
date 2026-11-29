@@ -199,7 +199,7 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | Alur penuh wizard→render→artefak MP4 ber-audio | `e2e_pipeline` 3/3 (MP4 nyata, AAC, 192×336, durasi benar) | VERIFIED (linux) |
 | Kegagalan unit menghentikan pipeline | `failing_unit_stops_the_pipeline_without_completing` | VERIFIED |
 | Pemulihan crash lalu selesai dengan artefak | `recover_then_finish_yields_same_artifact` | VERIFIED |
-| UI: papan kanban + wizard dalam webview (klik nyata) | build TS lulus; interaksi belum diuji otomatis | **PARTIAL** |
+| UI: papan kanban + wizard + library + ekspor | build TS lulus; interaksi belum diuji otomatis | **PARTIAL** |
 | Eksekutor produksi (provider → asset) | `executor_s13` 8/8 (HttpTransport diinjeksi) | VERIFIED (linux) |
 | Provider AI sungguhan (kunci nyata, jaringan) | tidak dipanggil — butuh kunci pengguna & biaya | **NOT VERIFIED** |
 | Unduh media via URL provider | `media_download_s` 11/11 + `executor_s13` 10/10 | VERIFIED (linux) |
@@ -219,7 +219,7 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | LIB-08 filter kategori/bahasa/tag + isi; LIB-09 use_count; LIB-10 `E_LIB_NAME_DUP` + saran | idem | VERIFIED |
 | EXP-01 satu master → 3 rasio; EXP-02 watermark ditolak; EXP-03 sidecar; EXP-04 preset terverifikasi ffprobe | `export_s_exp` 6/6 | VERIFIED (linux) |
 | AD-09 rollback kerangka + metrik lama utuh | `adaptive_s11` 20/20 | VERIFIED (linux) |
-| UI library & panel ekspor | command IPC tersedia, panel UI belum | **PARTIAL** |
+| UI library & panel ekspor | panel terpasang di wizard, build TS lulus; interaksi belum diuji otomatis | **PARTIAL** |
 
 ## 3. Perintah bukti (dapat diulang)
 
