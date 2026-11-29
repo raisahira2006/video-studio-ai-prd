@@ -15,6 +15,7 @@ pub mod db;
 pub mod encode;
 pub mod ffmpeg_gate;
 pub mod keychain;
+pub mod packs;
 pub mod pricing;
 pub mod probe;
 pub mod provider;

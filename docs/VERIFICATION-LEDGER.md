@@ -146,6 +146,18 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | E3D-09 teardown & daftar referensi | di luar cakupan (paket terpisah) | DEFERRED |
 | Render Three.js/Blender nyata (GPU/WebGL) | belum dipanggil | NOT VERIFIED |
 
+### S10 — library & paket
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| Semver numerik (1.10.0 > 1.9.0), validasi bentuk (tolak `01.2.3`, `v1.2.3`) | `packs_s10` 15/15 | VERIFIED (linux) |
+| MINOR/PATCH sekali klik; MAJOR wajib konfirmasi + diff kontrak (PK-02) | idem | VERIFIED |
+| ZIP tanpa manifest / traversal / drive letter / NUL ditolak sebelum menyentuh disk (PK-05) | idem | VERIFIED |
+| Rollback semver-aware, bukan urutan leksikal | idem | VERIFIED |
+| Kunci proyek (`project_pack_lock`) tidak ikut berubah saat paket di-update (PK-03) | idem | VERIFIED |
+| Offline 30 hari (PK-03 waktu dimajukan) | perilaku modul: tidak ada fetch mandiri | VERIFIED (by design, bukan uji jam) |
+| Fork paket (PK-04), library resep/script (LIB-01..09) | belum diimplementasikan | NOT VERIFIED |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash
