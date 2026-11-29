@@ -25,6 +25,7 @@ Setiap layar memuat: tujuan, elemen, validasi, state (loading/empty/error), dan 
 | S-16 | Library (resep & script) | FR-12 |
 | S-17 | Paket (skill, resep, playbook algoritma) | FR-13 |
 | S-18 | Adaptif: metrik, eksperimen, revisi kerangka | FR-14 |
+| S-19 | 3D Explainer (spec, cue, precheck) | FR-15 |
 
 ---
 
@@ -157,6 +158,23 @@ Setiap layar memuat: tujuan, elemen, validasi, state (loading/empty/error), dan 
 - **State:** belum ada akun → CTA; impor kosong → pesan jelas; offline → impor manual tetap jalan.
 - **Transparansi:** setiap angka menampilkan sumber (`api/csv/manual`) dan tanggal ukur.
 
+## S-19 3D Explainer
+
+- **Tujuan:** membuat cutaway 3D penjelas dengan gerak yang mengikuti kata, aman dari kesalahan mahal sebelum render.
+- **Tab:** `Rantai keputusan` · `Tabel fakta` · `Spec visual` · `Cue` · `Precheck`.
+- **Rantai keputusan:** kartu beat dengan `problem → decision → newProblem`; beat dengan `newProblem` kosong ditandai merah.
+- **Tabel fakta:** kolom claim, nilai, satuan, sumber + tanggal, status (checked/doubtful/rejected). Angka `doubtful` tidak bisa dipakai overlay.
+- **Spec visual:** per scene: subjek, verb, enter, exit, numbers (harus tertaut fakta), tag, kamera, `needsBoolean/needsRealMesh` → jalur render ditampilkan (Three.js/Blender).
+- **Cue:** daftar shot ↔ kata; token `lowConfidence` disorot untuk koreksi manual.
+- **Precheck:** tombol "Periksa scene" → hasil per cek + detik puncak kilatan + tombol "Lihat frame puncak" dan "Motion strip 5 frame".
+- **Validasi:**
+  - `E_CUE_WORD_NOT_FOUND` — kata tidak ada di baris.
+  - `E_NUMBER_NO_FACT` — angka tanpa `fact_claim` bersumber.
+  - `E_SCENE_PRECHECK_FAILED` — render diblokir.
+  - `E_CHAIN_BROKEN` — keputusan tanpa masalah baru.
+- **State:** Blender tidak terpasang + `needsRealMesh` → `E_BLENDER_MISSING` dengan opsi jalur Three.js.
+- **Laporan:** setelah render, panel menampilkan fps terukur, biaya, hasil scan, dan daftar "tidak diperiksa" (audio/tontonan).
+
 ---
 
 ## Kode error terkumpul
@@ -186,3 +204,7 @@ Setiap layar memuat: tujuan, elemen, validasi, state (loading/empty/error), dan 
 | E_EXP_MULTI_VARIABLE | S-18 | Lebih dari satu variabel | Minta pecah eksperimen |
 | E_METRIC_UNMAPPED | S-18 | Kolom wajib tidak dipetakan | Kembali ke pemetaan |
 | E_REV_FORBIDDEN | S-18 | Revisi menyentuh aturan kepatuhan | Ditolak sistem |
+| E_CUE_WORD_NOT_FOUND | S-19 | Kata cue tidak ada di baris | Sorot baris script |
+| E_CHAIN_BROKEN | S-19 | Keputusan tanpa masalah baru | Tampilkan beat |
+| E_NUMBER_NO_FACT | S-19 | Angka tanpa sumber | Buka tabel fakta |
+| E_SCENE_PRECHECK_FAILED | S-19 | Precheck gagal | Blokir render + daftar error |

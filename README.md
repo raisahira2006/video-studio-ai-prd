@@ -10,11 +10,13 @@ Bukan kode aplikasi. Ini sumber kebenaran yang bisa langsung dipakai untuk imple
 
 | Path | Isi |
 |---|---|
-| [`docs/PRD.md`](docs/PRD.md) | Product requirements: tujuan, persona, aturan, FR-01..FR-14, NFR, DoD |
+| [`docs/PRD.md`](docs/PRD.md) | Product requirements: tujuan, persona, aturan, FR-01..FR-15, NFR, DoD |
 | [`docs/RESEARCH.md`](docs/RESEARCH.md) | Riset pasar, komunitas, repo, stack, harga, **kepatuhan platform** |
 | [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) | Aturan Shopee / YouTube / Instagram / Facebook / TikTok untuk video affiliate |
 | [`docs/PACKS.md`](docs/PACKS.md) | Paket berversi: skill, resep, **playbook algoritma** — perbarui/fork/tambah/rollback |
 | [`docs/ADAPTIVE.md`](docs/ADAPTIVE.md) | Loop umpan balik: metrik lapangan → eksperimen satu variabel → revisi kerangka |
+| [`docs/CASE-3D-ENGINEERING.md`](docs/CASE-3D-ENGINEERING.md) | Studi kasus skill 3D engineering yang viral: pola, urutan, angka nyata, yang diadopsi vs tidak |
+| [`docs/NEW-CATEGORIES.md`](docs/NEW-CATEGORIES.md) | Kategori baru (`explainer3d`, `comparison`, `teardown`, `howto`) + 6 skill 3D |
 | [`docs/SKILLS-RESEARCH.md`](docs/SKILLS-RESEARCH.md) | Riset & analisis skill video (hook, retensi, visual, caption) |
 | [`docs/SKILLS.md`](docs/SKILLS.md) | Katalog 12 skill + aturan per kategori + evaluasi |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Tabel keputusan D1–D16 & pertanyaan terbuka O1–O6 |
@@ -32,9 +34,9 @@ Bukan kode aplikasi. Ini sumber kebenaran yang bisa langsung dipakai untuk imple
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Token, komponen, aksesibilitas |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Versi + metrik gerbang |
 | [`docs/adr/`](docs/adr/) | 16 ADR (satu keputusan per file) |
-| [`db/schema.sql`](db/schema.sql) | DDL SQLite (51 tabel + 2 view) — **sudah dieksekusi** |
+| [`db/schema.sql`](db/schema.sql) | DDL SQLite (52 tabel + 2 view) — **sudah dieksekusi** |
 | [`db/seed.sql`](db/seed.sql) | Seed: provider, model, 16 rule kepatuhan, kategori, template |
-| [`skills/`](skills/) | SKILL.md + manifest.json (hook-lab, script-shopee, visual-prompt) |
+| [`skills/`](skills/) | 9 SKILL.md + manifest: hook-lab, script-shopee, visual-prompt, **eng3d-brief, eng3d-script-chain, eng3d-visual-spec, eng3d-cue-timing, scene-precheck, ref-teardown** |
 | [`mockups/`](mockups/) | Mockup HTML/PNG (papan produksi, wizard) |
 
 ## Mockup UI
@@ -61,7 +63,7 @@ Buka langsung di browser: `mockups/board.html`, `mockups/wizard.html`, `mockups/
 
 ## Verifikasi yang sudah dijalankan
 
-- `db/schema.sql` + `db/seed.sql`: dieksekusi di SQLite 3.53.1 → 53 objek, seed berhasil, **32 uji constraint lulus** (skema inti, library resep/script, paket berversi, loop adaptif).
+- `db/schema.sql` + `db/seed.sql`: dieksekusi di SQLite 3.53.1 → 54 objek, 8 kategori, 16 paket, **39 uji constraint lulus** (inti, library, paket, adaptif, kategori 3D).
 - Skill: frontmatter `name`/`description` valid (format Agent Skills), `manifest.json` parse, SKILL.md < 500 baris.
 - Mockup: dicek di browser headless (1440×900) — overflow horizontal 0, elemen terpotong 0.
 

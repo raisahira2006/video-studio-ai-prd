@@ -63,6 +63,16 @@
 | FR-12.8 | LIB-08: filter kategori/bahasa/tag & pencarian isi script |
 | FR-12.9 | LIB-09: `use_count` & `last_used_at` terbarui tiap apply |
 | FR-12.10 | LIB-10: nama duplikat → `E_LIB_NAME_DUP` + saran; tidak menimpa |
+| FR-15.1 | E3D-01: rantai dengan keputusan tanpa `newProblem` → `E_CHAIN_BROKEN` |
+| FR-15.2 | E3D-02: angka tanpa `fact_claim` bersumber → `E_NUMBER_NO_FACT`; `doubtful` tidak bisa dipakai |
+| FR-15.3 | E3D-03: semua shot 3D punya `time_binding`; grep scene untuk detik absolut = 0 temuan |
+| FR-15.4 | E3D-04: token akronim ditandai `lowConfidence` dan muncul di daftar koreksi |
+| FR-15.5 | E3D-05: `scene.check` < 60 s; `fail` → `render.start` ditolak |
+| FR-15.6 | E3D-06: scene uji dengan objek kembali & kilatan 1 frame terdeteksi beserta detik puncak |
+| FR-15.7 | E3D-07: preview memuat motion strip 5–7 frame di setiap pergantian objek |
+| FR-15.8 | E3D-08: `needsRealMesh=true` + Blender tidak ada → `E_BLENDER_MISSING` dengan opsi Three.js |
+| FR-15.9 | E3D-09: teardown tidak menyimpan script referensi; daftar diambil/tidak diambil terisi |
+| FR-15.10 | E3D-10: laporan render memuat fps terukur, biaya, dan bagian "tidak diperiksa" |
 
 ## 3. Skenario beban
 

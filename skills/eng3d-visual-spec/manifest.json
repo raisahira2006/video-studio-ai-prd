@@ -1,0 +1,26 @@
+{
+  "id": "eng3d-visual-spec",
+  "version": "1.0.0",
+  "kind": "skill",
+  "budget": {
+    "maxTokensOut": 3000,
+    "maxUsdPerRun": 0.02
+  },
+  "task": "script",
+  "appliesTo": [
+    "explainer3d",
+    "explainer2d"
+  ],
+  "inputs": [
+    "beats[]",
+    "factTable"
+  ],
+  "outputs": [
+    "scenes[]",
+    "renderPlan"
+  ],
+  "guards": [
+    "numbersFromFactTable",
+    "oneChangePerScene"
+  ]
+}

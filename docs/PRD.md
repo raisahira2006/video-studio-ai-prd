@@ -51,6 +51,7 @@ Pembuat konten menggunakan **5–8 alat** untuk satu video: LLM untuk script, TT
 - Klien MCP (Blender, three.js) + MCP server eksposur.
 - **Library reusable**: resep flow produksi & script siap pakai (simpan, pakai ulang, edit, hapus).
 - **Paket berversi**: skill, resep, dan **playbook algoritma** yang dapat diperbarui, difork, ditambah, dipin, dan di-rollback tanpa rilis app.
+- **Kategori 3D Explainer**: cutaway mesin/sistem, cue menempel pada kata, precheck sebelum render (pola dipelajari dari skill komunitas, lihat CASE-3D-ENGINEERING.md).
 - **Loop adaptif**: impor metrik nyata → eksperimen satu variabel → usul revisi kerangka → setujui/rollback (kerangka berubah mengikuti lapangan).
 
 **Tidak termasuk v1.0**
@@ -287,6 +288,23 @@ Format: `ID | Kebutuhan | Kriteria penerimaan (terukur)`.
 | FR-14.10 | Bandingkan dengan periode sebanding | Analisis memakai jendela waktu yang sama (mis. 7 hari) untuk menghindari musiman |
 
 **Batas keras:** `framework_revision` tidak boleh menyentuh ruleset kepatuhan, `max_ai_level`, atau approval script.
+
+### FR-15 Kategori 3D Explainer & Sinkronisasi Kata
+
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-15.1 | Kategori `explainer3d` (60–75 s, 9:16) dengan struktur rantai keputusan | Rantai divalidasi: setiap `decision` punya `newProblem` (kecuali menjelang hasil) |
+| FR-15.2 | Tabel fakta per proyek | Angka di layar tanpa baris `fact_claim` bersumber → `error` |
+| FR-15.3 | Cue waktu menempel pada kata, bukan detik | `shot.time_binding_json` terisi untuk setiap shot 3D; 0 detik absolut di spec gerak |
+| FR-15.4 | Koreksi token berisiko | Angka/akronim ditandai `lowConfidence` lalu dikoreksi sebelum scene dikunci |
+| FR-15.5 | Precheck scene tanpa render | `scene.check` < 60 s; status `fail` memblokir `render.start` |
+| FR-15.6 | Deteksi cacat spesifik | Objek kembali, lompatan kamera, kilatan 1–2 frame dilaporkan dengan detik puncak |
+| FR-15.7 | Motion strip & peak frame | Preview wajib menyertakan 5–7 frame berurutan di pergantian objek |
+| FR-15.8 | Pemilihan jalur render | `needsBoolean`/`needsRealMesh` → Blender; selebihnya Three.js; terlihat di UI |
+| FR-15.9 | Teardown referensi | Menghasilkan angka gaya + daftar diambil/tidak diambil; script referensi tidak disimpan |
+| FR-15.10 | Laporan jujur | Laporan render menyebut apa yang tidak diperiksa (audio/tontonan manusia) |
+
+**Batas keras:** scene 3D yang `check_status != 'pass'` tidak bisa dirender; angka tanpa `fact_claim` bersumber tidak bisa masuk overlay.
 
 ### FR-11 Ekspor & Variant
 | ID | Kebutuhan | Kriteria penerimaan |

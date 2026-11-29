@@ -101,6 +101,10 @@ CREATE TABLE IF NOT EXISTS video_category (
   required_shots_json TEXT NOT NULL DEFAULT '[]',-- ["product","usage","benefit"]
   compliance_profile TEXT NOT NULL REFERENCES compliance_profile(id),
   max_ai_level      INTEGER NOT NULL DEFAULT 2 CHECK (max_ai_level BETWEEN 0 AND 2),
+  script_template   TEXT,                          -- 'explain-chain','howto','comparison'
+  scene_engine      TEXT CHECK (scene_engine IN ('threejs','blender','both')),
+  max_shot_seconds  REAL,
+  check_profile     TEXT,                          -- 'eng3d' -> scene-precheck wajib
   CHECK (duration_min_s > 0 AND duration_max_s >= duration_min_s)
 );
 
@@ -336,6 +340,10 @@ CREATE TABLE IF NOT EXISTS shot (
   generated_asset_id TEXT REFERENCES asset(id) ON DELETE SET NULL,
   ai_level       INTEGER NOT NULL DEFAULT 0 CHECK (ai_level BETWEEN 0 AND 2),
   is_real_product INTEGER NOT NULL DEFAULT 0,
+  time_binding_json TEXT,                          -- {sentenceId,word,nth,offsetS,lowConfidence}
+  motion_spec_json  TEXT,                          -- {verbs[],enter,exit,numbers[],tag,camera}
+  scene_engine   TEXT CHECK (scene_engine IN ('threejs','blender')),
+  number_source  TEXT,                             -- factTable row id (wajib bila ada angka)
   status         TEXT NOT NULL DEFAULT 'pending' CHECK (status IN
                    ('pending','queued','generating','ready','failed','skipped')),
   error_message  TEXT,
@@ -422,6 +430,10 @@ CREATE TABLE IF NOT EXISTS scene_file (
   engine         TEXT NOT NULL CHECK (engine IN ('threejs','blender')),
   code_path      TEXT NOT NULL,
   params_json    TEXT NOT NULL DEFAULT '{}',
+  check_status   TEXT NOT NULL DEFAULT 'pending' CHECK (check_status IN ('pending','pass','fail')),
+  check_report_json TEXT,
+  rendered_fps   REAL,
+  render_cost_usd REAL,
   preview_asset_id TEXT REFERENCES asset(id) ON DELETE SET NULL,
   last_render_at TEXT,
   created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
@@ -461,6 +473,23 @@ CREATE TABLE IF NOT EXISTS activity_log (
   detail_json    TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS ix_activity_entity ON activity_log(entity_type, entity_id);
+
+-- ------------------------------------------------------------ fact table
+-- Angka di layar wajib berasal dari sini (CASE-3D-ENGINEERING P4)
+CREATE TABLE IF NOT EXISTS fact_claim (
+  id             TEXT PRIMARY KEY,
+  project_id     TEXT NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+  claim          TEXT NOT NULL,
+  value          TEXT,
+  unit           TEXT,
+  source_url     TEXT,
+  source_date    TEXT,
+  source_type    TEXT CHECK (source_type IN ('official','institution','technical_media','builder','listing','observation')),
+  checked_by     TEXT NOT NULL DEFAULT 'user',
+  status         TEXT NOT NULL DEFAULT 'checked' CHECK (status IN ('checked','doubtful','rejected')),
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS ix_fact_project ON fact_claim(project_id, status);
 
 -- ------------------------------------------------------------- library
 -- Aset reusable: resep flow produksi & script siap pakai (FR-12)

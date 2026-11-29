@@ -246,6 +246,36 @@ Konvensi umum: semua payload JSON; waktu ISO-8601 UTC; uang `{amount: number, cu
 
 **Aturan:** `experiment.evaluate` **menolak** `decided` bila `n < 10` per arm; `alpha` dihitung `n/(n+k)`; revisi tidak pernah menyentuh ruleset kepatuhan.
 
+### A.10 Kategori 3D (FR-15)
+
+```jsonc
+// fact.add
+{ "projectId":"prj_01J","claim":"tenaga maksimum","value":"1038","unit":"hp",
+  "sourceUrl":"https://…","sourceDate":"2026-11-01","sourceType":"technical_media" }
+→ { "factId":"f1","status":"checked" }
+
+// script.chain.validate
+{ "scriptId":"scr_01J" }
+→ { "ok":false,"errors":[{"beat":3,"detail":"decision tanpa newProblem"}] }
+
+// cue.bind
+{ "shotId":"sh3","sentenceId":"S05","word":"bar","nth":1,"offsetS":0 }
+→ { "binding":{…},"lowConfidence":false }
+  | { "error":"E_CUE_WORD_NOT_FOUND" }
+
+// scene.check
+{ "sceneFileId":"sc1" }
+→ { "status":"fail","elapsedMs":21400,
+    "errors":[{"check":5,"shot":3,"detail":"angka 1038 tanpa fact_claim"}],
+    "warnings":[{"check":4,"shot":7,"peakS":41.2}] }
+
+// render.start  (3D)
+{ "projectId":"prj_01J","variantId":"var_1","estimateAck":true }
+→ { "jobId":"job_01J" } | { "error":"E_SCENE_PRECHECK_FAILED" }
+```
+
+**Aturan:** `render.start` menolak bila `scene_file.check_status != 'pass'` atau ada angka di `motion_spec.numbers` tanpa `number_source`.
+
 ---
 
 ## B. Provider adapter contract
@@ -315,6 +345,8 @@ type ErrCode = 'Retryable'|'RateLimited'|'AuthFailed'|'InvalidRequest'|'Fatal';
 | `metric.importCsv` / `metric.summary` | `{accountId,file,mapping}` / `{variantId}` | `{rowsImported,unavailable}` | tidak |
 | `experiment.create/evaluate` | `{projectId,variable,hypothesis,…}` | `{status,winner,alpha}` | tidak |
 | `framework.approve/rollback` | `{revisionId}` | `{packRef,status}` | **ya** |
+| `fact.add` / `script.chain.validate` | `{projectId,claim,…}` / `{scriptId}` | `{factId}` / `{ok,errors}` | tidak |
+| `cue.bind` / `scene.check` | `{shotId,sentenceId,word}` / `{sceneFileId}` | `{binding}` / `{status,errors}` | tidak |
 
 Batasan: path hanya di bawah `library_root`; tool dengan konfirmasi menolak bila dipanggil tanpa `confirm: true`.
 

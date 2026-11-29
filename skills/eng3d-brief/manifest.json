@@ -1,0 +1,25 @@
+{
+  "id": "eng3d-brief",
+  "version": "1.0.0",
+  "kind": "skill",
+  "budget": {
+    "maxTokensOut": 3000,
+    "maxUsdPerRun": 0.02
+  },
+  "task": "script",
+  "appliesTo": [
+    "explainer3d",
+    "explainer2d"
+  ],
+  "inputs": [
+    "topic|reference|script"
+  ],
+  "outputs": [
+    "brief",
+    "factTable[]",
+    "limits[]"
+  ],
+  "guards": [
+    "singleMechanism"
+  ]
+}

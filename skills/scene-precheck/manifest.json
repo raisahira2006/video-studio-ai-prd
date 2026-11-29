@@ -1,0 +1,28 @@
+{
+  "id": "scene-precheck",
+  "version": "1.0.0",
+  "kind": "skill",
+  "budget": {
+    "maxTokensOut": 3000,
+    "maxUsdPerRun": 0.02
+  },
+  "task": "scene3d",
+  "appliesTo": [
+    "explainer3d",
+    "explainer2d"
+  ],
+  "inputs": [
+    "scene",
+    "motionSpec",
+    "factTable"
+  ],
+  "outputs": [
+    "status",
+    "errors[]",
+    "warnings[]"
+  ],
+  "guards": [
+    "numbersFromFactTable",
+    "noReturningObjects"
+  ]
+}

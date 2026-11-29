@@ -1,0 +1,27 @@
+{
+  "id": "ref-teardown",
+  "version": "1.0.0",
+  "kind": "skill",
+  "budget": {
+    "maxTokensOut": 3000,
+    "maxUsdPerRun": 0.02
+  },
+  "task": "research",
+  "appliesTo": [
+    "explainer3d",
+    "explainer2d",
+    "short",
+    "long"
+  ],
+  "inputs": [
+    "referenceVideo"
+  ],
+  "outputs": [
+    "styleNumbers",
+    "beats[]",
+    "takenNotTaken"
+  ],
+  "guards": [
+    "noScriptCopy"
+  ]
+}

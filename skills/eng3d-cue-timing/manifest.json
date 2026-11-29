@@ -1,0 +1,28 @@
+{
+  "id": "eng3d-cue-timing",
+  "version": "1.0.0",
+  "kind": "skill",
+  "budget": {
+    "maxTokensOut": 3000,
+    "maxUsdPerRun": 0.02
+  },
+  "task": "subtitle",
+  "appliesTo": [
+    "explainer3d",
+    "explainer2d",
+    "comparison",
+    "teardown"
+  ],
+  "inputs": [
+    "scriptLines",
+    "wordsJson"
+  ],
+  "outputs": [
+    "bindings[]",
+    "wordsHash"
+  ],
+  "guards": [
+    "noManualSeconds",
+    "wordExists"
+  ]
+}

@@ -69,6 +69,13 @@ INSERT INTO video_category (id, display_name, aspect_ratios_json, duration_min_s
   ('long','Long','["16:9"]',180,900,20,80,'["cold_open","chapter","recap","cta"]','["hook","cta"]','long_generic',2),
   ('shopee_affiliate','Shopee Affiliate','["9:16","1:1"]',15,60,3,8,'["hook","problem","demo","benefit","cta"]','["product","usage","benefit"]','shopee_id',1);
 
+INSERT INTO video_category (id, display_name, aspect_ratios_json, duration_min_s, duration_max_s, scene_min, scene_max, structure_json, required_shots_json, compliance_profile, max_ai_level, script_template, scene_engine, max_shot_seconds, check_profile) VALUES
+  ('explainer3d','3D Explainer (mesin/sistem)','["9:16"]',55,80,10,20,'["hook","problem","decision","new_problem","result","callback"]','["hook","callback"]','short_generic',1,'explain-chain','both',8,'eng3d'),
+  ('explainer2d','Explainer animasi 2D','["9:16"]',25,65,6,14,'["hook","problem","decision","result","cta"]','["hook","cta"]','short_generic',1,'explain-chain','threejs',6,NULL),
+  ('comparison','Perbandingan A vs B','["9:16"]',25,65,4,10,'["test","measure","result","verdict"]','["hook","cta"]','short_generic',1,'comparison','threejs',6,NULL),
+  ('teardown','Bongkar / review produk','["9:16"]',40,95,6,16,'["proof","problem","fix","result"]','["product","usage"]','shopee_id',1,'teardown','threejs',6,NULL),
+  ('howto','Tutorial langkah','["9:16"]',25,95,4,20,'["promise","step","result"]','["hook","cta"]','short_generic',1,'howto','threejs',6,NULL);
+
 -- -------------------------------------------------------------- template
 INSERT INTO template (id, name, category_id, aspect_ratio, engine, manifest_json, required_slots_json, is_builtin) VALUES
   ('tpl_vertical_fast','Vertical Fast','short','9:16','html_react','{"caption":"bold","transition":"cut","safe_area":{"top":0.12,"bottom":0.18}}','["hook_visual","body_visuals","cta_visual"]',1),
@@ -156,5 +163,40 @@ INSERT INTO pack_install (id, pack_id, version, channel, is_pinned, auto_check) 
   ('inst_yt_shorts','video-studio/yt-shorts','2026.11.1','bundled',0,1),
   ('inst_yt_long','video-studio/yt-long','2026.11.1','bundled',0,1),
   ('inst_shopee_video','video-studio/shopee-video','2026.11.1','bundled',0,1);
+
+-- --------------------------------------------- paket 3D engineering explainer
+INSERT INTO pack (id, kind, display_name, description, origin) VALUES
+  ('video-studio/eng3d-brief','skill','3D Brief','Satu mekanisme + tabel fakta','bundled'),
+  ('video-studio/eng3d-script-chain','skill','3D Script Chain','Rantai keputusan, setiap keputusan melahirkan masalah baru','bundled'),
+  ('video-studio/eng3d-visual-spec','skill','3D Visual Spec','Spec visual per scene + aturan gerak','bundled'),
+  ('video-studio/eng3d-cue-timing','skill','3D Cue Timing','Cue menempel pada kata, bukan detik','bundled'),
+  ('video-studio/scene-precheck','skill','Scene Precheck','Pemeriksa scene tanpa render','bundled'),
+  ('video-studio/ref-teardown','skill','Reference Teardown','Angka gaya dari video referensi + batas etika','bundled'),
+  ('video-studio/recipe-explainer3d-65s','recipe','3D Explainer 65s','Resep 12-18 beat, 9:16, 60-75 s','bundled'),
+  ('video-studio/explainer-retention','playbook','Explainer Retention','Hook 3 s, satu keputusan per 4-6 s','bundled');
+
+INSERT INTO pack_version (id, pack_id, version, channel, manifest_json, content_hash, confidence, effective_date, checked_date) VALUES
+  ('pv_eng3d_brief_100','video-studio/eng3d-brief','1.0.0','bundled','{"task":"script","outputs":["brief","factTable[]"]}','sha256:pv_eng3d_brief_100','medium','2026-11-29','2026-11-29'),
+  ('pv_eng3d_chain_100','video-studio/eng3d-script-chain','1.0.0','bundled','{"task":"script","guards":["newProblemForEachDecision"]}','sha256:pv_eng3d_chain_100','medium','2026-11-29','2026-11-29'),
+  ('pv_eng3d_vspec_100','video-studio/eng3d-visual-spec','1.0.0','bundled','{"task":"script","outputs":["scenes[] with verbs"]}','sha256:pv_eng3d_vspec_100','medium','2026-11-29','2026-11-29'),
+  ('pv_eng3d_cue_100','video-studio/eng3d-cue-timing','1.0.0','bundled','{"task":"subtitle","guards":["noManualSeconds"]}','sha256:pv_eng3d_cue_100','high','2026-11-29','2026-11-29'),
+  ('pv_precheck_100','video-studio/scene-precheck','1.0.0','bundled','{"task":"scene3d","guards":["numbersFromFactTable"]}','sha256:pv_precheck_100','high','2026-11-29','2026-11-29'),
+  ('pv_teardown_100','video-studio/ref-teardown','1.0.0','bundled','{"task":"research","outputs":["styleNumbers","takenNotTaken"]}','sha256:pv_teardown_100','medium','2026-11-29','2026-11-29'),
+  ('pv_recipe_3d_100','video-studio/recipe-explainer3d-65s','1.0.0','bundled','{"category":"explainer3d"}','sha256:pv_recipe_3d_100','medium','2026-11-29','2026-11-29'),
+  ('pv_expl_ret_100','video-studio/explainer-retention','1.0.0','bundled','{"hardRules":[{"id":"hook_window","maxSec":3},{"id":"decision_every_s","minSec":4,"maxSec":6}],"softRules":[{"id":"callback_closing","value":true}]}','sha256:pv_expl_ret_100','medium','2026-11-29','2026-11-29');
+
+INSERT INTO pack_source (version_id, url, source_date, source_type, community_claim) VALUES
+  ('pv_expl_ret_100','https://github.com/davidalfasunarna/3d-engineering-video-claude-skills','2026-11-23','data_analysis',0),
+  ('pv_teardown_100','https://github.com/davidalfasunarna/3d-engineering-video-claude-skills','2026-11-23','data_analysis',0);
+
+INSERT INTO pack_install (id, pack_id, version, channel, is_pinned, auto_check) VALUES
+  ('inst_eng3d_brief','video-studio/eng3d-brief','1.0.0','bundled',0,1),
+  ('inst_eng3d_chain','video-studio/eng3d-script-chain','1.0.0','bundled',0,1),
+  ('inst_eng3d_vspec','video-studio/eng3d-visual-spec','1.0.0','bundled',0,1),
+  ('inst_eng3d_cue','video-studio/eng3d-cue-timing','1.0.0','bundled',0,1),
+  ('inst_precheck','video-studio/scene-precheck','1.0.0','bundled',0,1),
+  ('inst_teardown','video-studio/ref-teardown','1.0.0','bundled',0,1),
+  ('inst_recipe_3d','video-studio/recipe-explainer3d-65s','1.0.0','bundled',0,1),
+  ('inst_expl_ret','video-studio/explainer-retention','1.0.0','bundled',0,1);
 
 INSERT INTO schema_migrations (version, name) VALUES (1, 'initial-schema');

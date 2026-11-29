@@ -1,6 +1,6 @@
 # DATABASE.md — Skema Database
-**Versi:** 1.4 · **Tanggal:** 2026-11-29 · **Turunan dari:** [PRD.md](PRD.md) v1.1 · [DECISIONS.md](DECISIONS.md)
-**Kebenaran eksekusi:** [`db/schema.sql`](../db/schema.sql) (DDL, 51 tabel + 2 view) dan [`db/seed.sql`](../db/seed.sql)
+**Versi:** 1.5 · **Tanggal:** 2026-11-29 · **Turunan dari:** [PRD.md](PRD.md) v1.1 · [DECISIONS.md](DECISIONS.md)
+**Kebenaran eksekusi:** [`db/schema.sql`](../db/schema.sql) (DDL, 52 tabel + 2 view) dan [`db/seed.sql`](../db/seed.sql)
 
 > Dokumen ini menjelaskan **mengapa** skema berbentuk demikian. Bila dokumen dan `schema.sql` berbeda, `schema.sql` yang menang dan dokumen wajib diperbaiki.
 
@@ -9,7 +9,7 @@
 Dijalankan pada SQLite 3.53.1 (host dev), hari ini:
 
 ```
-SCHEMA OK — 53 objek (51 tabel + 2 view)
+SCHEMA OK — 54 objek (52 tabel + 2 view)
 SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 track musik
 9/9 constraint test lulus:
   PASS shopee max_ai_level=1      PASS reject bad provider kind
@@ -25,6 +25,8 @@ SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 
   log update · fork lokal · cascade pack_version · lock proyek tetap
 5/5 uji adaptif (v1.4): metrik unavailable tercatat · α parsial saat n<k ·
   enum variabel eksperimen · revisi berstatus proposed · hapus proyek tidak menghapus eksperimen
+7/7 uji kategori 3D (v1.5): fact_claim · cue berbasis kata · scene pending/pass ·
+  fps & biaya terukur · enum engine · rantai keputusan · cascade fact_claim
 ```
 
 *Catatan jujur:* ini verifikasi di **SQLite host Linux**, bukan di dalam build Tauri. Paritas SQLite desktop (bundled `rusqlite`) wajib diuji ulang di CI per OS (lihat QA.md).
@@ -125,7 +127,16 @@ Catatan: `project_pack_lock.pack_id` **bukan** FK ke `pack`, supaya menghapus pa
 | `framework_evidence` | `id` | `scope_type` workspace/account, `signal`, `sample_n`, `alpha`, `confidence` | input bobot adaptif |
 | `framework_revision` | `id` | `pack_id`, `from_version`, `to_version`, `change_json`, `evidence_json`, `status` proposed/approved/rejected/rolled_back | hanya usulan sampai disetujui |
 
-### 3.8 Biaya, musik, 3D/MCP, audit
+### 3.8 Kategori 3D Explainer (FR-15)
+
+| Perubahan | Kolom | Aturan |
+|---|---|---|
+| `video_category` | `script_template`, `scene_engine` (threejs/blender/both), `max_shot_seconds`, `check_profile` | `explainer3d` → `script_template='explain-chain'`, `check_profile='eng3d'`, `max_ai_level=1` |
+| `fact_claim` (baru) | `claim`, `value`, `unit`, `source_url`, `source_date`, `source_type`, `status` (checked/doubtful/rejected) | satu-satunya izin angka di layar |
+| `shot` | `time_binding_json` `{sentenceId,word,nth,offsetS,lowConfidence}`, `motion_spec_json`, `scene_engine`, `number_source` | larangan detik absolut (aplikasi) |
+| `scene_file` | `check_status` (pending/pass/fail), `check_report_json`, `rendered_fps`, `render_cost_usd` | `fail` memblokir render |
+
+### 3.9 Biaya, musik, 3D/MCP, audit
 
 | Tabel | Kunci | Kolom penting | Aturan |
 |---|---|---|---|
