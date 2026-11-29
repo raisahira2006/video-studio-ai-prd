@@ -528,3 +528,68 @@ pub fn active_weight(
         .and_then(|a| a.get(signal))
         .and_then(|x| x.as_f64()))
 }
+
+/// AD-09: rollback kerangka — bobot kembali ke revisi `approved` sebelumnya.
+///
+/// Data metrik lama **tidak** disentuh: rollback hanya mengubah revisi yang
+/// berlaku. Bila tidak ada revisi lebih awal, kembali ke kondisi awal
+/// (tidak ada bobot aktif) dan itu dilaporkan, bukan silently no-op.
+pub fn rollback_revision(
+    conn: &Connection,
+    pack_id: &str,
+    reason: &str,
+) -> Result<Option<String>, AdaptiveError> {
+    let mut st = conn.prepare(
+        "SELECT id, to_version FROM framework_revision
+         WHERE pack_id = ?1 AND status = 'approved'
+         ORDER BY to_version DESC, created_at DESC LIMIT 2",
+    )?;
+    let rows: Vec<(String, String)> = st
+        .query_map([pack_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .filter_map(|r| r.ok())
+        .collect();
+    let Some((current_id, _)) = rows.first() else {
+        return Ok(None);
+    };
+    // Revisi yang sedang berlaku ditandai rolled_back (bukan dihapus: jejak audit).
+    conn.execute(
+        "UPDATE framework_revision
+         SET status = 'rolled_back',
+             change_json = json_patch(change_json, ?2)
+         WHERE id = ?1",
+        params![current_id, format!("{{\"rolledBackReason\":\"{reason}\"}}")],
+    )?;
+    // Sebelumnya tidak ada revisi approved → bobot kembali ke kondisi awal.
+    Ok(rows.get(1).map(|(id, _)| id.clone()))
+}
+
+/// Bobot yang benar-benar berlaku: revisi `approved` terbaru, mengabaikan
+/// `rolled_back` dan `rejected`.
+pub fn active_weight_list(
+    conn: &Connection,
+    pack_id: &str,
+) -> Result<Vec<(String, f64)>, AdaptiveError> {
+    let json: Option<String> = conn
+        .query_row(
+            "SELECT change_json FROM framework_revision
+             WHERE pack_id = ?1 AND status = 'approved'
+             ORDER BY to_version DESC, created_at DESC LIMIT 1",
+            [pack_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(json) = json else {
+        return Ok(Vec::new());
+    };
+    let v: serde_json::Value = serde_json::from_str(&json).unwrap_or(Default::default());
+    let mut out = Vec::new();
+    if let Some(map) = v.get("after").and_then(|a| a.as_object()) {
+        for (k, val) in map {
+            if let Some(f) = val.as_f64() {
+                out.push((k.clone(), f));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(out)
+}

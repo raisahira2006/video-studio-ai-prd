@@ -69,6 +69,12 @@ pub fn builder<R: tauri::Runtime>() -> tauri::Builder<R> {
                 commands::feature::metric_compare,
                 commands::feature::install_preflight,
                 commands::feature::first_run,
+                commands::feature::library_recipes,
+                commands::feature::library_script_save,
+                commands::feature::library_scripts_search,
+                commands::feature::library_apply_script,
+                commands::feature::library_apply_recipe,
+                commands::feature::export_variants,
             ])
     } else {
         builder.invoke_handler(tauri::generate_handler![
@@ -103,6 +109,12 @@ pub fn builder<R: tauri::Runtime>() -> tauri::Builder<R> {
             commands::feature::metric_compare,
             commands::feature::install_preflight,
             commands::feature::first_run,
+            commands::feature::library_recipes,
+            commands::feature::library_script_save,
+            commands::feature::library_scripts_search,
+            commands::feature::library_apply_script,
+            commands::feature::library_apply_recipe,
+            commands::feature::export_variants,
         ])
     }
 }

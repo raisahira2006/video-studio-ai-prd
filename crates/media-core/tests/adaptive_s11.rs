@@ -483,3 +483,71 @@ fn unknown_metric_name_is_rejected_before_touching_sql() {
         .unwrap();
     assert_eq!(n, 1);
 }
+
+// ------------------------------------------------------- rollback (AD-09)
+
+#[test]
+fn rollback_restores_previous_approved_weights_and_keeps_metrics() {
+    let conn = setup("ad09");
+    let id1 = adaptive::propose_revision(
+        &conn,
+        "ws",
+        "vs/pack",
+        "1.0.0",
+        "1.1.0",
+        r#"{"after":{"hook":0.6}}"#,
+        "[]",
+    )
+    .unwrap();
+    adaptive::decide_revision(&conn, &id1, true, "ok").unwrap();
+    let id2 = adaptive::propose_revision(
+        &conn,
+        "ws",
+        "vs/pack",
+        "1.1.0",
+        "1.2.0",
+        r#"{"after":{"hook":0.9}}"#,
+        "[]",
+    )
+    .unwrap();
+    adaptive::decide_revision(&conn, &id2, true, "ok").unwrap();
+    assert_eq!(
+        adaptive::active_weight(&conn, "vs/pack", "hook").unwrap(),
+        Some(0.9)
+    );
+
+    // Metrik lama harus tetap ada setelah rollback.
+    conn.execute("INSERT INTO video_metric (id, measured_at, view_3s_rate, source) VALUES ('m1','2026-11-01',0.5,'csv')", [])
+        .unwrap();
+
+    let prev = adaptive::rollback_revision(&conn, "vs/pack", "bukti tidak cukup").unwrap();
+    assert_eq!(prev.as_deref(), Some(id1.as_str()));
+    assert_eq!(
+        adaptive::active_weight(&conn, "vs/pack", "hook").unwrap(),
+        Some(0.6),
+        "bobot kembali ke versi sebelumnya"
+    );
+    let status: String = conn
+        .query_row(
+            "SELECT status FROM framework_revision WHERE id=?1",
+            [&id2],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(status, "rolled_back", "jejak audit dipertahankan");
+    let metrics: i64 = conn
+        .query_row("SELECT COUNT(*) FROM video_metric", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(metrics, 1, "data metrik lama tidak boleh dihapus");
+}
+
+#[test]
+fn rollback_with_no_approved_revision_is_reported_not_silent() {
+    let conn = setup("ad09-empty");
+    assert!(adaptive::rollback_revision(&conn, "vs/pack", "x")
+        .unwrap()
+        .is_none());
+    assert!(adaptive::active_weight_list(&conn, "vs/pack")
+        .unwrap()
+        .is_empty());
+}

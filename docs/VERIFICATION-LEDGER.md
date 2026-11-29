@@ -204,6 +204,22 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | Provider AI sungguhan (kunci nyata, jaringan) | tidak dipanggil — butuh kunci pengguna & biaya | **NOT VERIFIED** |
 | Unduh media via URL provider | dilaporkan `E_MEDIA_URL_PENDING`, belum diunduh | DEFERRED |
 
+### Library, ekspor, dan rollback kerangka
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| LIB-01 resep tanpa kredensial (ditolak bila ada pola kunci) | `library_s_lib` 15/15 | VERIFIED (linux) |
+| LIB-02 word_count & est_duration dari narasi nyata | idem | VERIFIED |
+| LIB-03 apply resep → proyek `idea` + model/template | idem | VERIFIED |
+| LIB-04 apply script → `edited` tanpa approval; edit proyek tidak mengubah library | idem | VERIFIED |
+| LIB-05 version+1 & riwayat | idem | VERIFIED |
+| LIB-06 hapus → riwayat CASCADE, proyek tetap | idem | VERIFIED |
+| LIB-07 arsip menyembunyikan, hapus resep → `recipe_id` NULL | idem | VERIFIED |
+| LIB-08 filter kategori/bahasa/tag + isi; LIB-09 use_count; LIB-10 `E_LIB_NAME_DUP` + saran | idem | VERIFIED |
+| EXP-01 satu master → 3 rasio; EXP-02 watermark ditolak; EXP-03 sidecar; EXP-04 preset terverifikasi ffprobe | `export_s_exp` 6/6 | VERIFIED (linux) |
+| AD-09 rollback kerangka + metrik lama utuh | `adaptive_s11` 20/20 | VERIFIED (linux) |
+| UI library & panel ekspor | command IPC tersedia, panel UI belum | **PARTIAL** |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash

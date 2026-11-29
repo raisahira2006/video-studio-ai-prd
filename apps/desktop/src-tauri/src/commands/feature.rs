@@ -16,7 +16,9 @@
 //! urutan nyata.
 
 use crate::state::AppState;
-use media_core::{adaptive, assets, compliance, install, packs, queue, scene, script, stage};
+use media_core::{
+    adaptive, assets, compliance, export, install, library, packs, queue, scene, script, stage,
+};
 use serde::Serialize;
 use tauri::{Manager, State};
 
@@ -611,6 +613,158 @@ pub fn first_run(
     install::first_run(&facts, api_key_present, library_writable)
 }
 
+// ------------------------------------------------------------------ library
+
+#[tauri::command]
+pub fn library_recipes(
+    state: State<'_, AppState>,
+    workspace_id: String,
+) -> Result<Vec<library::RecipeRow>, String> {
+    with_db(&state, |conn| {
+        library::list_recipes(conn, &workspace_id).map_err(|e| e.to_string())
+    })
+}
+
+#[tauri::command]
+pub fn library_script_save(
+    state: State<'_, AppState>,
+    input: ScriptSaveInput,
+) -> Result<String, String> {
+    with_db(&state, |conn| {
+        library::save_script(
+            conn,
+            &library::NewLibraryScript {
+                id: &input.id,
+                workspace_id: input.workspace_id.as_deref(),
+                name: &input.name,
+                content: &input.content,
+                category_id: input.category_id.as_deref(),
+                language: input.language.as_deref().unwrap_or("id-ID"),
+                tags: &input.tags,
+                source: input.source.as_ref().map(|(p, s)| (p.as_str(), s.as_str())),
+            },
+        )
+        .map_err(|e| e.to_string())
+    })
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptSaveInput {
+    pub id: String,
+    pub name: String,
+    pub content: serde_json::Value,
+    pub workspace_id: Option<String>,
+    pub category_id: Option<String>,
+    pub language: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    pub source: Option<(String, String)>,
+}
+
+#[tauri::command]
+pub fn library_scripts_search(
+    state: State<'_, AppState>,
+    category_id: Option<String>,
+    language: Option<String>,
+    tag: Option<String>,
+    query: Option<String>,
+    limit: Option<u32>,
+) -> Result<Vec<library::LibraryScript>, String> {
+    with_db(&state, |conn| {
+        let f = library::ScriptFilter {
+            category_id,
+            language,
+            tag,
+            query,
+        };
+        library::search_scripts(conn, &f, limit.unwrap_or(100)).map_err(|e| e.to_string())
+    })
+}
+
+#[tauri::command]
+pub fn library_apply_script(
+    state: State<'_, AppState>,
+    library_id: String,
+    project_id: String,
+) -> Result<String, String> {
+    with_db(&state, |conn| {
+        library::apply_script(conn, &library_id, &project_id).map_err(|e| e.to_string())
+    })
+}
+
+#[tauri::command]
+pub fn library_apply_recipe(
+    state: State<'_, AppState>,
+    recipe_id: String,
+    project_id: String,
+    workspace_id: String,
+    title: String,
+) -> Result<(), String> {
+    with_db(&state, |conn| {
+        library::apply_recipe(conn, &recipe_id, &project_id, &workspace_id, &title)
+            .map_err(|e| e.to_string())
+    })
+}
+
+// ------------------------------------------------------------------ export
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportInput {
+    pub project_id: String,
+    pub platform: String,
+    pub ratios: Vec<String>,
+    pub disclosure: Option<String>,
+    pub ai_level: u8,
+}
+
+/// Ekspor varian ke folder `exports/<project>` di AppDataDir.
+#[tauri::command]
+pub fn export_variants<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    state: State<'_, AppState>,
+    input: ExportInput,
+) -> Result<Vec<String>, String> {
+    let ffmpeg = media_core::ffmpeg_gate::locate().ok_or_else(|| "E_FFMPEG_MISSING".to_string())?;
+    let root = root_library(&app)?;
+    with_db(&state, |conn| {
+        // Master = asset final proyek (varian ready), bila ada.
+        let master: Option<String> = conn
+            .query_row(
+                "SELECT a.rel_path FROM project_variant v JOIN asset a ON a.id = v.final_asset_id
+                 WHERE v.project_id = ?1 AND v.status = 'ready' LIMIT 1",
+                [&input.project_id],
+                |r| r.get(0),
+            )
+            .ok();
+        let master = master
+            .ok_or_else(|| "E_NO_MASTER: belum ada varian ready dengan asset final".to_string())?;
+        let master_path = root.join(master);
+        let mut out = Vec::new();
+        for ratio in &input.ratios {
+            let target = export::ExportTarget {
+                variant_id: format!("{}-{}", input.platform, ratio.replace(':', "x")),
+                platform: input.platform.clone(),
+                aspect_ratio: ratio.clone(),
+                disclosure: input.disclosure.clone(),
+                ai_level: input.ai_level,
+            };
+            let dir = app
+                .path()
+                .app_data_dir()
+                .map_err(|e| e.to_string())?
+                .join("exports")
+                .join(&input.project_id);
+            let path = dir.join(export::export_filename(&target.variant_id));
+            let (p, _side) = export::export_variant(&ffmpeg, &master_path, &target, &path)
+                .map_err(|e| e.to_string())?;
+            out.push(p.display().to_string());
+        }
+        Ok(out)
+    })
+}
+
 /// Daftar nama command fitur yang didaftarkan aplikasi.
 ///
 /// Kenapa diekspor: `generate_handler!` hanya bisa dibangun dengan runtime
@@ -648,4 +802,10 @@ pub const FEATURE_COMMANDS: &[&str] = &[
     "metric_compare",
     "install_preflight",
     "first_run",
+    "library_recipes",
+    "library_script_save",
+    "library_scripts_search",
+    "library_apply_script",
+    "library_apply_recipe",
+    "export_variants",
 ];
