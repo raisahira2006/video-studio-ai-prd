@@ -138,39 +138,44 @@ fn write_string(s: &str, out: &mut String) {
     out.push('"');
 }
 
-/// Normalisasi NFC untuk teks yang datang dari pengguna/LLM sebelum
-/// dikanonikalisasi. Tanpa ini, dua string yang "sama" secara visual bisa
-/// menghasilkan hash berbeda (é sebagai satu codepoint vs dua).
+/// Normalisasi NFC **penuh** untuk teks pengguna/LLM sebelum dikanonikalisasi.
+///
+/// Memakai tabel Unicode dari crate `unicode-normalization` (bukan pemetaan
+/// manual yang hanya menutup beberapa pasangan Latin). Tanpa NFC, dua string
+/// yang tampak sama (é satu codepoint vs e+combining acute) menghasilkan hash
+/// berbeda, sehingga approval bisa "hilang" atau tertukar.
 pub fn normalize_nfc(s: &str) -> String {
-    // Implementasi minimal: pemetaan komposisi Latin yang umum. Untuk rentang
-    // penuh diperlukan tabel Unicode — dicatat sebagai keterbatasan di
-    // docs/SLICE-S4.md; fixture uji memakai teks ASCII + satu kasus é.
-    let mut out = String::with_capacity(s.len());
-    let chars: Vec<char> = s.chars().collect();
-    let mut i = 0;
-    while i < chars.len() {
-        if i + 1 < chars.len() {
-            let pair = (chars[i], chars[i + 1]);
-            let composed = match pair {
-                ('e', '\u{0301}') => Some('é'),
-                ('a', '\u{0301}') => Some('á'),
-                ('i', '\u{0301}') => Some('í'),
-                ('o', '\u{0301}') => Some('ó'),
-                ('u', '\u{0301}') => Some('ú'),
-                ('n', '\u{0303}') => Some('ñ'),
-                ('e', '\u{0308}') => Some('ë'),
-                ('u', '\u{0308}') => Some('ü'),
-                ('c', '\u{0327}') => Some('ç'),
-                _ => None,
-            };
-            if let Some(c) = composed {
-                out.push(c);
-                i += 2;
-                continue;
-            }
-        }
-        out.push(chars[i]);
-        i += 1;
+    use unicode_normalization::UnicodeNormalization;
+    s.nfc().collect()
+}
+
+/// Normalisasi seluruh nilai string di dalam JSON secara rekursif (kunci ikut).
+/// Dipakai sebelum kanonikalisasi supaya aturan hash sama di setiap jalur:
+/// approval, verifikasi approval, dan verifikasi eksekusi.
+pub fn normalize_value(v: &Value) -> Value {
+    match v {
+        Value::String(s) => Value::String(normalize_nfc(s)),
+        Value::Array(items) => Value::Array(items.iter().map(normalize_value).collect()),
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(k, val)| (normalize_nfc(k), normalize_value(val)))
+                .collect(),
+        ),
+        other => other.clone(),
     }
-    out
+}
+
+/// Hash konten yang dipakai approval, verifikasi approval, dan verifikasi
+/// eksekusi. **Urutan wajib: normalisasi NFC → kanonikalisasi → SHA-256.**
+///
+/// Catatan penting: normalisasi dijalankan `normalize_value` (bukan di dalam
+/// `canonicalize`) karena `Value::Object` menyimpan kunci terurut menurut
+/// representasi aslinya; menormalkan kunci setelah pengurutan bisa
+/// menghasilkan urutan berbeda untuk dua input yang setara. Satu fungsi ini
+/// untuk semua jalur — jalur yang melewatinya adalah bug.
+pub fn approved_content_hash(v: &Value) -> Result<String, CanonError> {
+    let normalized = normalize_value(v);
+    let mut text = String::new();
+    write_value(&normalized, &mut text, 0)?;
+    Ok(crate::sha256_hex(text.as_bytes()))
 }

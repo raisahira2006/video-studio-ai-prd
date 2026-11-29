@@ -149,9 +149,9 @@ pub fn insert_generated(
         [project_id],
         |r| r.get(0),
     )?;
-    let hash = canon::content_hash(content)?;
+    let hash = canon::approved_content_hash(content)?;
     let id = format!("scr_{}", &hash[..16]);
-    let canonical = canon::canonicalize(content)?;
+    let canonical = canon::canonicalize(&canon::normalize_value(content))?;
     conn.execute(
         "INSERT INTO script (id, project_id, version, status, language, content_md, content_json,
                              generated_by_model_id, prompt_version)
@@ -187,8 +187,8 @@ pub fn update_content(
 ) -> Result<ScriptVersion, ScriptError> {
     validate_content(content)?;
     let prev = latest(conn, project_id)?.ok_or_else(|| ScriptError::NotFound(project_id.into()))?;
-    let hash = canon::content_hash(content)?;
-    let canonical = canon::canonicalize(content)?;
+    let hash = canon::approved_content_hash(content)?;
+    let canonical = canon::canonicalize(&canon::normalize_value(content))?;
     // Bila isi identik, tidak ada yang perlu ditulis (dan approval tetap sah).
     if prev.content_json == canonical {
         return Ok(prev);
@@ -227,7 +227,7 @@ pub fn approve(conn: &Connection, project_id: &str) -> Result<ScriptVersion, Scr
     }
     let v: Value = serde_json::from_str(&cur.content_json)
         .map_err(|e| ScriptError::InvalidContent(e.to_string()))?;
-    let hash = canon::content_hash(&v)?;
+    let hash = canon::approved_content_hash(&v)?;
     conn.execute(
         "UPDATE script SET status='approved', approved_hash=?1,
                 approved_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?2",
@@ -267,7 +267,7 @@ pub fn render_gate(conn: &Connection, project_id: &str) -> Result<String, Script
     let approved = cur.approved_hash.clone().ok_or(ScriptError::NotApproved)?;
     let v: Value = serde_json::from_str(&cur.content_json)
         .map_err(|e| ScriptError::InvalidContent(e.to_string()))?;
-    let now = canon::content_hash(&v)?;
+    let now = canon::approved_content_hash(&v)?;
     if now != approved {
         // Pertahanan berlapis: DB seharusnya sudah menurunkan status saat
         // konten berubah, tetapi hash tetap diperiksa di sini (belt and braces).

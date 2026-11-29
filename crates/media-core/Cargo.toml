@@ -11,3 +11,4 @@ rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror = "2.0.17"
+unicode-normalization = "0.1.26"
