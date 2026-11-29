@@ -1,0 +1,66 @@
+# Video Studio — PRD, Riset, Skema & Skill untuk Aplikasi Desktop Video Maker AI
+
+Repo ini berisi **paket dokumen pra-implementasi** untuk aplikasi desktop (Tauri) pembuat video berbasis AI: alur provider/model → kategori → asset → template → review script → render, dengan **BYOK**, data lokal, **kepatuhan platform** (Shopee, YouTube, Instagram, Facebook, TikTok), dan **skill per jenis video** agar hasilnya maksimal.
+
+Bukan kode aplikasi. Ini sumber kebenaran yang bisa langsung dipakai untuk implementasi (oleh manusia atau coding agent).
+
+![Papan produksi](mockups/board.png)
+
+## Isi repo
+
+| Path | Isi |
+|---|---|
+| [`docs/PRD.md`](docs/PRD.md) | Product requirements: tujuan, persona, aturan, FR-01..FR-11, NFR, DoD |
+| [`docs/RESEARCH.md`](docs/RESEARCH.md) | Riset pasar, komunitas, repo, stack, harga, **kepatuhan platform** |
+| [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) | Aturan Shopee / YouTube / Instagram / Facebook / TikTok untuk video affiliate |
+| [`docs/SKILLS-RESEARCH.md`](docs/SKILLS-RESEARCH.md) | Riset & analisis skill video (hook, retensi, visual, caption) |
+| [`docs/SKILLS.md`](docs/SKILLS.md) | Katalog 12 skill + aturan per kategori + evaluasi |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Tabel keputusan D1–D16 & pertanyaan terbuka O1–O6 |
+| [`docs/TRD.md`](docs/TRD.md) | Arsitektur, alur data, encoder, keamanan, keterbatasan |
+| [`docs/FSD.md`](docs/FSD.md) | Spesifikasi 15 layar + kode error |
+| [`docs/API.md`](docs/API.md) | IPC, kontrak provider, MCP, event |
+| [`docs/DATABASE.md`](docs/DATABASE.md) | Penjelasan skema, invariant, indeks, migrasi |
+| [`docs/ERD.md`](docs/ERD.md) | ERD + diagram state (Mermaid) |
+| [`docs/FLOWS.md`](docs/FLOWS.md) | User flow & activity diagram termasuk cabang gagal |
+| [`docs/STORAGE.md`](docs/STORAGE.md) | Tata letak disk, asset content-addressed, GC, backup |
+| [`docs/RBAC.md`](docs/RBAC.md) | Peran × aksi × data scope |
+| [`docs/QA.md`](docs/QA.md) | Traceability FR→uji, skenario beban, DoD |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Aset, ancaman, kontrol, respons insiden |
+| [`docs/OPS.md`](docs/OPS.md) | Build gate, rilis, runbook |
+| [`docs/DESIGN.md`](docs/DESIGN.md) | Token, komponen, aksesibilitas |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Versi + metrik gerbang |
+| [`docs/adr/`](docs/adr/) | 16 ADR (satu keputusan per file) |
+| [`db/schema.sql`](db/schema.sql) | DDL SQLite (33 tabel + 2 view) — **sudah dieksekusi** |
+| [`db/seed.sql`](db/seed.sql) | Seed: provider, model, 16 rule kepatuhan, kategori, template |
+| [`skills/`](skills/) | SKILL.md + manifest.json (hook-lab, script-shopee, visual-prompt) |
+| [`mockups/`](mockups/) | Mockup HTML/PNG (papan produksi, wizard) |
+
+## Mockup UI
+
+| Papan produksi (kanban) | Wizard + compliance gate |
+|---|---|
+| ![board](mockups/board.png) | ![wizard](mockups/wizard.png) |
+
+Buka langsung di browser: `mockups/board.html`, `mockups/wizard.html`.
+
+## Tiga temuan yang membentuk desain ini
+
+1. **Label AI mematikan komisi Shopee.** Video berlabel "Konten dihasilkan AI" → komisi Shopee dimatikan (AMS tetap). Karena itu kategori Shopee dibatasi **AI Level ≤ 1** dan render diblokir bila memakai video AI penuh. Sumber: help center Shopee MY/ID.
+2. **Affiliate = iklan menurut semua platform.** TikTok mewajibkan toggle komersial (hashtag tidak cukup), Meta mewajibkan label *Paid partnership* untuk tautan affiliate, YouTube memakai deklarasi *paid promotion*, dan Meta melarang title card di 3 detik pertama.
+3. **Kualitas berasal dari struktur, bukan model.** Hook 3 detik (ucapan ≠ teks layar), shot 2–4 detik, retensi long-form dengan re-hook, prompt visual 7 bagian, caption 2–4 kata — semuanya dikunci sebagai skill yang dieksekusi pipeline.
+
+## Verifikasi yang sudah dijalankan
+
+- `db/schema.sql` + `db/seed.sql`: dieksekusi di SQLite 3.53.1 → 35 objek, seed berhasil, **9 uji constraint lulus** (termasuk `shopee_affiliate.max_ai_level = 1`, snapshot harga, unique shot order).
+- Skill: frontmatter `name`/`description` valid (format Agent Skills), `manifest.json` parse, SKILL.md < 500 baris.
+- Mockup: dicek di browser headless (1440×900) — overflow horizontal 0, elemen terpotong 0.
+
+Yang **belum** diverifikasi: build Tauri, render nyata dengan provider, paritas SQLite di dalam aplikasi, dan semua spike di `docs/RESEARCH.md` §9.
+
+## Bukan nasihat hukum
+
+`docs/COMPLIANCE.md` merangkum kebijakan publik platform per November 2026 untuk membantu pemeriksaan sebelum publikasi. Kebijakan dapat berubah; pengguna tetap bertanggung jawab atas kontennya.
+
+## Lisensi
+
+Dokumen: CC BY 4.0. Kode contoh (skema, skill manifest): MIT.

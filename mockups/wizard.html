@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video Studio — Wizard Produksi</title>
+<style>
+:root{
+  --ink-950:#0e0f0d; --ink-900:#141613; --ink-850:#191c18; --ink-800:#1f231e; --ink-700:#2a2f28;
+  --line:#343a31; --line-soft:#262a24;
+  --paper-0:#f2efe6; --paper-1:#c9c5b8; --paper-2:#8f8d82; --paper-3:#7d8277;
+  --copper-500:#c87a3f; --copper-400:#e3965a; --copper-600:#a85f2c;
+  --sage:#7fa07a; --amber:#d9a441; --brick:#c2553f;
+  --font-ui:"Inter Tight","Segoe UI",system-ui,-apple-system,sans-serif;
+  --font-mono:"JetBrains Mono","SFMono-Regular",ui-monospace,monospace;
+  --r-1:4px; --r-2:7px; --r-3:11px; --shadow:0 12px 32px -18px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1000px 460px at 8% -10%,#1b1f19 0%,transparent 62%),var(--ink-950);
+  color:var(--paper-0);font:14px/1.45 var(--font-ui);-webkit-font-smoothing:antialiased}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:12px}
+.dim{color:var(--paper-3)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+
+.shell{display:grid;grid-template-columns:288px minmax(0,1fr) 356px;grid-template-rows:52px minmax(0,1fr) 44px;height:100vh;min-height:640px}
+.topbar{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#151713,#111310)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600}
+.brand .mark{width:22px;height:22px;border-radius:5px;background:conic-gradient(from 210deg,var(--copper-500),#7a4a22 40%,#2b2f28 75%,var(--copper-500));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.crumbs{display:flex;gap:8px;color:var(--paper-2);align-items:center}
+.crumbs b{color:var(--paper-0);font-weight:500}
+.spacer{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:30px;padding:6px 11px;border-radius:var(--r-2);border:1px solid var(--line);background:var(--ink-800);font-size:12.5px;line-height:1.2;text-align:center}
+.btn:hover{background:var(--ink-700)}
+.btn.primary{background:var(--copper-500);border-color:var(--copper-600);color:#1a1207;font-weight:600}
+.btn[disabled]{opacity:.42;cursor:not-allowed}
+
+/* stepper */
+.steps{border-right:1px solid var(--line);background:var(--ink-900);padding:14px 0;display:flex;flex-direction:column;min-height:0;overflow:auto}
+.steps h4{margin:0 16px 12px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--paper-3);font-weight:600}
+.step{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:9px 16px;position:relative;color:var(--paper-1);text-decoration:none;align-items:start}
+.step:hover{background:var(--ink-850)}
+.step .n{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:10.5px;font-family:var(--font-mono);color:var(--paper-2)}
+.step.done .n{background:#1d2a1f;border-color:#3a5540;color:var(--sage)}
+.step.now{background:#20241e}
+.step.now::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:2px;background:var(--copper-500)}
+.step.now .n{background:var(--copper-500);border-color:var(--copper-600);color:#1a1207;font-weight:700}
+.step .t{display:block;font-size:12.5px;font-weight:550;line-height:1.25}
+.step .s{display:block;font-size:10.5px;color:var(--paper-3);font-family:var(--font-mono);margin-top:2px;line-height:1.3}
+.step.locked{opacity:.55}
+
+/* center */
+.center{min-width:0;overflow:auto;padding:20px 22px 28px}
+.hd{margin-bottom:16px}
+.hd .eyebrow{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--paper-3)}
+.hd h1{margin:5px 0 4px;font-size:21px;letter-spacing:-.02em}
+.hd p{margin:0;color:var(--paper-2);font-size:12.5px;max-width:62ch}
+.card{border:1px solid var(--line);border-radius:var(--r-3);background:linear-gradient(180deg,#1b1f1a,#171a16);box-shadow:var(--shadow)}
+.card .ch{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;border-bottom:1px solid var(--line-soft);font-size:12px;font-weight:600}
+.card .cb{padding:13px}
+
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--paper-3);text-align:left;font-weight:600;padding:0 0 7px}
+td{padding:8px 0;border-top:1px solid var(--line-soft);vertical-align:top}
+td.t{color:var(--paper-0);font-weight:550;width:33%}
+td .hint{display:block;color:var(--paper-3);font-size:10.5px;font-weight:400;margin-top:2px}
+.sev{font-family:var(--font-mono);font-size:10.5px;padding:1px 6px;border-radius:3px;border:1px solid}
+.sev.e{color:#e0796a;border-color:#5a2b23;background:#20110f}
+.sev.w{color:var(--amber);border-color:#5b4622;background:#1f1a10}
+.sev.o{color:var(--sage);border-color:#2f4432;background:#131a14}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px}
+.bar .note{font-size:11.5px;color:var(--paper-2)}
+
+/* right summary */
+.sum{border-left:1px solid var(--line);background:var(--ink-900);display:flex;flex-direction:column;min-height:0;overflow:auto}
+.sum .head{padding:12px 14px;border-bottom:1px solid var(--line-soft)}
+.sum .head h2{margin:4px 0 0;font-size:15px}
+.sum .body{padding:12px 14px;display:grid;gap:12px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:12px;padding:9px 10px;border:1px solid var(--line-soft);border-radius:var(--r-2);background:var(--ink-850)}
+.kv span:nth-child(odd){color:var(--paper-3);font-size:11px}
+.kv b{font-weight:500}
+.gate{border:1px solid #4b3025;border-radius:var(--r-3);background:linear-gradient(180deg,#23150f,#1c120d);padding:11px 12px;display:grid;gap:6px}
+.gate b{font-size:12.5px;color:#f0b7a6}
+.gate p{margin:0;font-size:11.5px;line-height:1.4;color:#cbb0a6}
+.gate .btn{justify-content:center;background:#2a1a13;border-color:#5a3527;color:#f3c8ba}
+.skill{border:1px solid var(--line-soft);border-radius:var(--r-2);padding:9px 10px;background:#171a16}
+.skill .hd2{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.skill .nm{font-family:var(--font-mono);font-size:11.5px;color:var(--copper-400)}
+.skill .ln{font-size:11px;color:var(--paper-2);margin:3px 0}
+.score{display:flex;align-items:center;gap:8px}
+.score .ring{width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--sage) 0 82%,#2a2f28 82% 100%);display:grid;place-items:center}
+.score .ring i{width:34px;height:34px;border-radius:50%;background:var(--ink-900);display:grid;place-items:center;font-family:var(--font-mono);font-size:12px;font-style:normal;color:var(--paper-0)}
+.statusbar{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 14px;border-top:1px solid var(--line);background:#101210;color:var(--paper-2);font-size:11.5px}
+.statusbar .item{font-family:var(--font-mono);font-size:11px}
+@media(max-width:1240px){.shell{grid-template-columns:250px minmax(0,1fr)}.sum{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand"><span class="mark"></span>Video Studio</div>
+    <div class="crumbs"><span>Kopi Nusantara</span><span class="dim">/</span><b>Rak Bumbu Lipat — Shopee Affiliate</b></div>
+    <div class="spacer"></div>
+    <span class="mono dim">wizard 6 dari 9</span>
+    <button class="btn">Simpan draf</button>
+  </header>
+
+  <aside class="steps">
+    <h4>Tahapan</h4>
+    <a class="step done" href="#"><span class="n">✓</span><span><span class="t">Kategori &amp; platform</span><span class="s">Shopee Affiliate · 2 target</span></span></a>
+    <a class="step done" href="#"><span class="n">✓</span><span><span class="t">Brief &amp; produk</span><span class="s">facts listing · 3 foto</span></span></a>
+    <a class="step done" href="#"><span class="n">✓</span><span><span class="t">Model per task</span><span class="s">4 task dipetakan</span></span></a>
+    <a class="step done" href="#"><span class="n">✓</span><span><span class="t">Aset footage</span><span class="s">product · usage · benefit</span></span></a>
+    <a class="step done" href="#"><span class="n">✓</span><span><span class="t">Template</span><span class="s">shopee-demo</span></span></a>
+    <a class="step now" href="#"><span class="n">6</span><span><span class="t">Review script</span><span class="s">hook-lab → script-shopee</span></span></a>
+    <a class="step locked" href="#"><span class="n">7</span><span><span class="t">Preflight kepatuhan</span><span class="s">menunggu approval</span></span></a>
+    <a class="step locked" href="#"><span class="n">8</span><span><span class="t">Render</span><span class="s">estimasi belum dihitung</span></span></a>
+    <a class="step locked" href="#"><span class="n">9</span><span><span class="t">Ekspor &amp; checklist</span><span class="s">2 varian</span></span></a>
+  </aside>
+
+  <main class="center">
+    <div class="hd">
+      <div class="eyebrow">Langkah 6 · Review script</div>
+      <h1>Script 30 detik, 5 blok</h1>
+      <p>Hasil dari <span class="mono">hook-lab</span> lalu <span class="mono">script-shopee</span>. Semua klaim diambil dari fakta listing; klaim yang belum teruji diblokir sebelum masuk VO.</p>
+    </div>
+
+    <section class="card" style="margin-bottom:14px">
+      <div class="ch"><span>Blok &amp; VO</span><span class="mono dim">78 / 80 kata · 30 s</span></div>
+      <div class="cb">
+        <table>
+          <tr><th>Blok</th><th>VO &amp; teks layar</th><th>Sumber klaim</th></tr>
+          <tr><td class="t">Hook <span class="hint">0–3 s · demo</span></td>
+            <td>“Rak ini muat 12 botol di meja 40cm?” <span class="hint">layar: MUAT 12 BOTOL?</span></td>
+            <td><span class="sev o">listing</span></td></tr>
+          <tr><td class="t">Demo 1 <span class="hint">3–9 s</span></td>
+            <td>“Dua susun, kayu jati, baut kuningan.” <span class="hint">layar: DUA SUSUN</span></td>
+            <td><span class="sev o">listing</span></td></tr>
+          <tr><td class="t">Demo 2 <span class="hint">9–16 s</span></td>
+            <td>“Aku taruh botol 500ml, tutupnya masih bisa dibuka.” <span class="hint">layar: COCOK 500ML</span></td>
+            <td><span class="sev o">observasi</span></td></tr>
+          <tr><td class="t">Manfaat <span class="hint">16–24 s</span></td>
+            <td>“Meja jadi lega, bumbu gampang dicari.” <span class="hint">layar: MEJA LEGA</span></td>
+            <td><span class="sev o">observasi</span></td></tr>
+          <tr><td class="t">CTA <span class="hint">24–30 s</span></td>
+            <td>“Cek detail produk di keranjang.” <span class="hint">layar: CEK DETAIL ↓</span></td>
+            <td><span class="sev o">—</span></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="ch"><span>Linter klaim</span><span class="mono dim">2 ditolak · 1 disarankan</span></div>
+      <div class="cb">
+        <table>
+          <tr><td class="t" style="width:38%">“tahan bertahun-tahun”</td><td><span class="sev e">error</span> klaim belum teruji, tidak ada bukti</td></tr>
+          <tr><td class="t">“kualitas terbaik”</td><td><span class="sev e">error</span> klaim absolut (blocklist: terbaik)</td></tr>
+          <tr><td class="t">“gampang dicari”</td><td><span class="sev w">saran</span> pertimbangkan “lebih cepat ketemu”</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <div class="bar">
+      <button class="btn primary">Setujui script</button>
+      <button class="btn">Regenerasi blok hook</button>
+      <button class="btn">Bandingkan 3 varian hook</button>
+      <span class="note">Approval mengunci hash script; perubahan sesudahnya membatalkannya.</span>
+    </div>
+  </main>
+
+  <aside class="sum">
+    <div class="head">
+      <div class="eyebrow">Ringkasan</div>
+      <h2>Kesiapan render</h2>
+    </div>
+    <div class="body">
+      <div class="kv">
+        <span>Kategori</span><b>Shopee Affiliate</b>
+        <span>Target</span><b>Shopee Video · TikTok</b>
+        <span>Rasio</span><b>9:16 · 1:1</b>
+        <span>Level AI</span><b style="color:var(--sage)">L1 · grafik &amp; teks</b>
+        <span>Footage asli</span><b>3 / 3 shot wajib</b>
+        <span>Watermark</span><b style="color:var(--sage)">tidak ada</b>
+      </div>
+
+      <div class="skill">
+        <div class="hd2"><span class="nm">hook-lab</span><span class="sev o">3 varian</span></div>
+        <div class="ln">Dipilih: result-first · goal completion</div>
+        <div class="ln dim">line 8 kata · layar 3 kata</div>
+      </div>
+
+      <div class="skill">
+        <div class="hd2"><span class="nm">script-shopee</span><span class="sev o">lolos</span></div>
+        <div class="ln">5 blok · 78 kata · 1 CTA</div>
+        <div class="ln dim">klaim: 6 listing · 2 observasi · 0 tanpa bukti</div>
+      </div>
+
+      <div class="skill">
+        <div class="hd2"><span class="nm">retention-audit</span><span class="sev w">82</span></div>
+        <div class="score">
+          <div class="ring"><i>82</i></div>
+          <div style="font-size:11px;color:var(--paper-2);line-height:1.35">Skor struktur, bukan prediksi tayangan. Hook kuat; CTA bisa lebih spesifik.</div>
+        </div>
+      </div>
+
+      <div class="gate">
+        <b>1 hal sebelum render</b>
+        <p>Target TikTok belum punya musik berlisensi komersial (TT-05). Pilih track CML atau ekspor tanpa musik.</p>
+        <button class="btn">Pilih musik CML</button>
+      </div>
+
+      <div class="kv">
+        <span>Estimasi render</span><b>$0.42</b>
+        <span>TTS</span><b>$0.02 · 118 kata</b>
+        <span>Video/grafik</span><b>$0.40 · 8 s</b>
+      </div>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="item">ruleset <b>shopee@2026.11</b></span>
+    <span class="item">skill <b>3 aktif</b></span>
+    <span class="item">approval <b>belum</b></span>
+    <div class="spacer"></div>
+    <span class="item">draf tersimpan lokal · 0 request</span>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "id": "script-shopee",
+  "version": "1.0.0",
+  "task": "script",
+  "appliesTo": [
+    "shopee_affiliate"
+  ],
+  "requires": {
+    "capabilities": [
+      "script"
+    ],
+    "minContextTokens": 8000
+  },
+  "inputs": [
+    "brief",
+    "productFacts",
+    "footageIndex",
+    "hooks"
+  ],
+  "outputs": [
+    "scenes[]",
+    "claims[]",
+    "cta"
+  ],
+  "guards": [
+    "aiLevel<=1",
+    "requiredShots:product,usage,benefit",
+    "claims.fromFactsOnly"
+  ],
+  "budget": {
+    "maxTokensOut": 3000,
+    "maxUsdPerRun": 0.02
+  },
+  "evals": [
+    "evals/no-unverified-claims.json",
+    "evals/required-shots.json"
+  ]
+}

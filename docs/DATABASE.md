@@ -1,0 +1,150 @@
+# DATABASE.md — Skema Database
+**Versi:** 1.1 · **Tanggal:** 2026-11-29 · **Turunan dari:** [PRD.md](PRD.md) v1.1 · [DECISIONS.md](DECISIONS.md)
+**Kebenaran eksekusi:** [`db/schema.sql`](../db/schema.sql) (DDL, 33 tabel + 2 view) dan [`db/seed.sql`](../db/seed.sql)
+
+> Dokumen ini menjelaskan **mengapa** skema berbentuk demikian. Bila dokumen dan `schema.sql` berbeda, `schema.sql` yang menang dan dokumen wajib diperbaiki.
+
+## 1. Status verifikasi
+
+Dijalankan pada SQLite 3.53.1 (host dev), hari ini:
+
+```
+SCHEMA OK — 35 objek (33 tabel + 2 view)
+SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 track musik
+9/9 constraint test lulus:
+  PASS shopee max_ai_level=1      PASS reject bad provider kind
+  PASS reject ai_level 3          PASS reject orphan unit
+  PASS price snapshot stored      PASS unique variant
+  PASS view readiness sees fail   PASS v_project_cost sums
+  PASS unique shot order
+```
+
+*Catatan jujur:* ini verifikasi di **SQLite host Linux**, bukan di dalam build Tauri. Paritas SQLite desktop (bundled `rusqlite`) wajib diuji ulang di CI per OS (lihat QA.md).
+
+## 2. Prinsip desain
+
+1. **Satu database per instalasi, banyak workspace.** Semua tabel inti memakai `workspace_id` (langsung atau lewat proyek) agar ekspor/impor per brand mungkin.
+2. **Key tidak pernah di DB.** Kolom `provider.auth_ref` hanya menunjuk ke entri OS keychain (ADR-012).
+3. **Harga di-snapshot.** `render_unit.price_snapshot_json` dan `cost_ledger.price_snapshot` menyimpan harga saat eksekusi (FR-09.2).
+4. **Kepatuhan ber-versi.** Ruleset & rule adalah data, bukan kode (ADR-011), agar bisa diperbarui tanpa rilis app.
+5. **Asset content-addressed.** `asset.sha256` + `rel_path` unik; dedupe otomatis.
+6. **Waktu sebagai teks UTC ISO-8601** (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`) — sorting leksikografis = kronologis, portabel.
+7. **Enum dijaga CHECK**, bukan tabel lookup terpisah, kecuali yang benar-benar berubah runtime (`compliance_profile`, `video_category`).
+
+## 3. Peta tabel
+
+### 3.1 Konfigurasi & entitas organisasi
+
+| Tabel | Kunci | Kolom penting | Aturan |
+|---|---|---|---|
+| `schema_migrations` | `version` | `applied_at`, `name` | 1 baris per migrasi; migrasi hanya maju |
+| `app_settings` | `key` | `value_json` | setting global (theme, bahasa, telemetri opt-in) |
+| `workspace` | `id` | `slug` UNIQUE, `brand_json`, `monthly_budget`, `project_budget`, `archived_at` | batas biaya menggerakkan FR-01.4 |
+| `provider` | `id` | `kind` (CHECK 10 nilai), `base_url`, `auth_ref`, `is_enabled`, `last_test_ok` | `auth_ref` = referensi keychain |
+| `model` | `id`, UNIQUE(`provider_id`,`model_key`) | `tasks_json`, `pricing_unit`, `price_json`, `limits_json`, `is_custom` | `pricing_unit` ∈ per_second/per_character/per_image/per_token/per_request/free |
+| `model_catalog_meta` | `provider_id` | `catalog_version`, `fetched_at` | kapan katalog terakhir disinkronkan |
+| `task_model` | PK(`scope_type`,`scope_id`,`task`) | `model_id`, `fallback_model_id`, `is_active` | mapping model per task di workspace atau proyek (FR-03.1/03.2) |
+
+### 3.2 Kategori & kepatuhan
+
+| Tabel | Kunci | Kolom penting | Aturan |
+|---|---|---|---|
+| `video_category` | `id` | `aspect_ratios_json`, `duration_min_s/max_s`, `scene_min/max`, `required_shots_json`, `compliance_profile`, **`max_ai_level`** | `shopee_affiliate` = `max_ai_level 1` (D12) |
+| `compliance_profile` | `id` | `country` | `shopee_id`, `youtube`, `meta`, `tiktok`, … |
+| `compliance_ruleset` | `id` | `profile_id`, `version_label`, `effective_date`, `checked_date`, `is_current` | satu ruleset aktif per profil |
+| `compliance_rule` | id + UNIQUE(`ruleset_id`,`code`) | `severity`, `check_kind`, `params_json`, `source_url`, `source_date`, `deprecated_on` | 16 rule seed untuk Shopee/YouTube/Meta/TikTok |
+| `compliance_check` | `id` | `project_id`, `variant_id`, `ruleset_id`, `status` | satu baris per evaluasi |
+| `compliance_finding` | autoincrement | `check_id`, `rule_code`, `severity`, `field`, `message`, `fix_hint`, `source_url` | bukti temuan; disimpan agar audit |
+| `post_checklist` | `id` | `variant_id`, `items_json`, `completed_at` | bukti centang toggle/label (FR-08.8) |
+
+### 3.3 Asset & produk
+
+| Tabel | Kunci | Kolom penting | Aturan |
+|---|---|---|---|
+| `asset` | `id` | `sha256`, `rel_path`, `kind`, `source_kind`, `license_json`, **`ai_level`**, **`has_watermark`**, `consent_json`, `provider_id`, `model_id`, `meta_json` | `ai_level` 0–2; watermark & L2 memblokir target Shopee (C-03/C-04) |
+| `asset_tag` | PK(`asset_id`,`tag`) | — | tag bebas untuk filter |
+| `asset_usage` | PK(`asset_id`,`ref_type`,`ref_id`) | — | GC tidak boleh menghapus asset yang masih dipakai |
+| `product` | `id` | `workspace_id`, `platform='shopee'`, `name`, `price_amount`, `facts_json` | `facts_json` = satu-satunya sumber klaim script |
+| `product_asset` | PK(`product_id`,`asset_id`,`role`) | `role` ∈ hero/usage/benefit/packaging/listing_photo | menautkan shot wajib Shopee |
+
+### 3.4 Produksi
+
+| Tabel | Kunci | Kolom penting | Aturan |
+|---|---|---|---|
+| `brief` | `id` | `project_id`, `topic`, `audience`, `tone`, `language`, `key_points_json` | input generator script |
+| `template` | `id` | `category_id`, `aspect_ratio`, `engine` ∈ html_react/remotion/threejs/mixed, `manifest_json`, `required_slots_json` | manifest HTML template hanya dapat `title_card_after_s ≥ 3` untuk shopee/meta |
+| `project` | `id` | `workspace_id`, `category_id`, `product_id`, `template_id`, `pipeline_stage`, `ai_level`, `budget_limit` | `pipeline_stage` 8 nilai (ADR-013) |
+| `project_variant` | UNIQUE(`project_id`,`platform`,`aspect_ratio`) | `platform`, `compliance_profile_id`, `ai_disclosure_json`, `music_license`, `account_type`, `disclosure_text`, `final_asset_id` | satu varian = satu target publikasi |
+| `script` | UNIQUE(`project_id`,`version`) | `status`, `content_md`, `content_json`, **`approved_hash`**, `approved_at`, `prompt_version`, `cost_usd` | approval gate (D8) |
+| `shot` | UNIQUE(`project_id`,`order_index`) | `role`, `vo_text`, `visual_prompt`, `target_duration_ms`, `asset_kind`, `ai_level`, `is_real_product`, `status` | `role` ∈ product, usage, benefit untuk Shopee |
+| `render_job` | `id` | `variant_id`, **`script_hash`**, `state`, `progress_pct`, `estimate_usd`, `estimate_confidence`, `actual_usd` | `script_hash` harus = `script.approved_hash` |
+| `render_unit` | `id` | `job_id`, `shot_id`, `kind`, `state`, `attempts`, **`price_snapshot_json`**, `cost_usd`, `request_hash` | resume & idempotensi |
+
+### 3.5 Biaya, musik, 3D/MCP, audit
+
+| Tabel | Kunci | Kolom penting | Aturan |
+|---|---|---|---|
+| `cost_ledger` | `id` | `provider_id`, `model_id`, `task`, `unit`, `qty`, `price_snapshot`, `amount_usd`, `status` | append-only |
+| `music_track` | `id` | `license_type` ∈ cml/royalty_free/owned/unknown, `commercial_ok` | `commercial_ok=0` memblokir TikTok (TT-05) |
+| `scene_file` | `id` | `engine` ∈ threejs/blender, `code_path`, `params_json` | scene = kode + parameter |
+| `mcp_server` | `id` | `transport`, `command/url`, `requires_confirm`, `status` | health-check |
+| `mcp_call_log` | `id` | `tool`, `args_json`, `ok`, `duration_ms` | jejak otomasi |
+| `activity_log` | autoincrement | `entity_type`, `entity_id`, `action`, `actor`, `detail_json` | audit perubahan penting |
+
+## 4. View
+
+| View | Guna |
+|---|---|
+| `v_project_cost` | biaya terpakai vs `budget_limit` per proyek |
+| `v_variant_readiness` | jumlah temuan `fail` + status checklist per varian |
+
+## 5. Invariant aplikasi (tidak bisa ditegakkan DB → wajib uji)
+
+| ID | Invariant | Mengapa tidak di DB | Uji |
+|---|---|---|---|
+| INV-01 | `render_job.script_hash = script.approved_hash` saat job dimulai | butuh baca tabel lain + state | unit test guard |
+| INV-02 | `project.ai_level = max(shot.ai_level)` dalam proyek | agregasi lintas baris | trigger aplikasi + test |
+| INV-03 | Target Shopee ⇒ tidak ada `shot.ai_level=2` & tidak ada asset `has_watermark=1` | multi-tabel | test compliance |
+| INV-04 | `render_unit.request_hash` unik per (job, shot, kind) untuk idempotensi | UNIQUE parsial tak cukup | unique index aplikasi |
+| INV-05 | Script `approved` otomatis jadi `edited` saat `content_json` berubah | butuh hook aplikasi | test |
+| INV-06 | Asset tidak dihapus bila ada `asset_usage` | FK hanya satu arah | test GC |
+| INV-07 | `project_variant` wajib punya `compliance_check` status ≠ fail sebelum `status='ready'` | state machine | test |
+
+## 6. Indeks & performa
+
+- `ix_project_stage`, `ix_shot_status`, `ix_render_job_state`, `ix_unit_job` → query papan & progress.
+- `ix_asset_sha` + UNIQUE(`sha256`,`rel_path`) → dedupe O(log n).
+- `ix_ledger_time`, `ix_ledger_project` → dashboard biaya.
+- WAL + `synchronous=NORMAL`; besar DB diharapkan < 50 MB (aset di disk), sehingga tidak butuh sharding.
+
+## 7. Migrasi
+
+- File bernomor `001_init.sql`, `002_*.sql`; tabel `schema_migrations` mencatat.
+- Aturan: **additive first** (kolom `NULL`-able, tabel baru), lalu backfill, baru `NOT NULL`.
+- Rollback aplikasi tidak menghapus kolom; data lama disimpan sebagai `legacy_json`.
+- Setiap migrasi wajib menyertakan uji di QA.md (migrasi dari DB versi sebelumnya).
+
+## 8. Contoh query operasional
+
+```sql
+-- Proyek yang siap render (script approved, kepatuhan lolos)
+SELECT p.id, p.title
+FROM project p
+JOIN script s ON s.project_id = p.id AND s.status = 'approved'
+LEFT JOIN v_variant_readiness r ON r.project_id = p.id
+WHERE p.pipeline_stage IN ('review','render')
+  AND COALESCE(r.fail_count,0) = 0;
+
+-- Biaya per model bulan ini
+SELECT m.display_name, ROUND(SUM(l.amount_usd),4) AS usd, COUNT(*) AS calls
+FROM cost_ledger l JOIN model m ON m.id = l.model_id
+WHERE l.occurred_at >= strftime('%Y-%m-01T00:00:00Z','now') AND l.status='ok'
+GROUP BY m.id ORDER BY usd DESC;
+
+-- Temuan error terakhir per varian
+SELECT f.rule_code, f.message, f.source_url
+FROM compliance_finding f
+JOIN compliance_check c ON c.id = f.check_id
+WHERE c.variant_id = ? AND c.id = (SELECT id FROM compliance_check WHERE variant_id=? ORDER BY checked_at DESC LIMIT 1)
+  AND f.severity='error';
+```

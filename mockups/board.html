@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video Studio — Studio Produksi</title>
+<style>
+/* ============================================================
+   Video Studio — design tokens
+   Surface: Operate (konsol produksi). Density > decoration.
+   Palette: ink-hangat + tembaga. Sengaja bukan indigo/violet.
+   ============================================================ */
+:root{
+  --ink-950:#0e0f0d; --ink-900:#141613; --ink-850:#191c18; --ink-800:#1f231e;
+  --ink-700:#2a2f28; --line:#343a31; --line-soft:#262a24;
+  --paper-0:#f2efe6; --paper-1:#c9c5b8; --paper-2:#8f8d82; --paper-3:#7d8277;
+  --copper-500:#c87a3f; --copper-400:#e3965a; --copper-600:#a85f2c;
+  --sage:#7fa07a; --amber:#d9a441; --brick:#c2553f;
+  --font-ui:"Inter Tight","Segoe UI",system-ui,-apple-system,sans-serif;
+  --font-mono:"JetBrains Mono","SFMono-Regular",ui-monospace,monospace;
+  --r-1:4px; --r-2:7px; --r-3:11px;
+  --sp:4px;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 32px -18px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:
+    radial-gradient(1200px 500px at 12% -10%, #1b1f19 0%, transparent 60%),
+    var(--ink-950);
+  color:var(--paper-0); font:14px/1.45 var(--font-ui);
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:12px;letter-spacing:-.01em}
+.muted{color:var(--paper-2)}
+.dim{color:var(--paper-3)}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:212px minmax(0,1fr) 332px;grid-template-rows:52px minmax(0,1fr) 44px;height:100vh;min-height:620px}
+.topbar{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:0 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#151713,#111310)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;letter-spacing:-.01em}
+.brand .mark{width:22px;height:22px;border-radius:5px;background:
+   conic-gradient(from 210deg, var(--copper-500), #7a4a22 40%, #2b2f28 75%, var(--copper-500));
+   box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.crumbs{display:flex;align-items:center;gap:8px;color:var(--paper-2);min-width:0}
+.crumbs b{color:var(--paper-0);font-weight:500}
+.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:var(--ink-850);color:var(--paper-1);font-size:11.5px}
+.chip.warn{border-color:#5b4622;background:#241d10;color:var(--amber)}
+.chip.ok{border-color:#2f4432;background:#16201a;color:var(--sage)}
+.chip.bad{border-color:#5a2b23;background:#241412;color:#e08b7b}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.spacer{flex:1}
+.btn{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:var(--r-2);border:1px solid var(--line);background:var(--ink-800);color:var(--paper-0);font-size:12.5px;transition:background .12s,border-color .12s}
+.btn:hover{background:var(--ink-700);border-color:#414b3d}
+.btn.primary{background:var(--copper-500);border-color:var(--copper-600);color:#1a1207;font-weight:600}
+.btn.primary:hover{background:var(--copper-400)}
+.btn.ghost{background:transparent}
+.btn[disabled]{opacity:.42;cursor:not-allowed}
+
+/* ---------- left rail ---------- */
+.rail{border-right:1px solid var(--line);background:var(--ink-900);display:flex;flex-direction:column;min-height:0}
+.ws{padding:12px 12px 10px;border-bottom:1px solid var(--line-soft)}
+.ws .label{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--paper-3)}
+.ws .name{display:flex;align-items:center;justify-content:space-between;margin-top:5px;font-weight:600}
+.ws .name span:last-child{color:var(--paper-3);font-size:12px}
+.nav{padding:8px 6px;display:flex;flex-direction:column;gap:1px;overflow:auto}
+.nav a{display:flex;align-items:center;gap:9px;height:31px;padding:0 9px;border-radius:var(--r-1);color:var(--paper-1);text-decoration:none;font-size:13px}
+.nav a:hover{background:var(--ink-850);color:var(--paper-0)}
+.nav a.on{background:#20241e;color:var(--paper-0);box-shadow:inset 2px 0 0 var(--copper-500)}
+.nav .k{width:14px;height:14px;flex:0 0 14px;opacity:.75}
+.nav .count{margin-left:auto;font-family:var(--font-mono);font-size:10.5px;color:var(--paper-3)}
+.rail-foot{margin-top:auto;padding:10px 12px;border-top:1px solid var(--line-soft);display:grid;gap:7px}
+.meter{height:3px;border-radius:2px;background:var(--ink-700);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--copper-500)}
+
+/* ---------- center: pipeline board ---------- */
+.main{min-width:0;display:flex;flex-direction:column;min-height:0}
+.toolbar{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);background:var(--ink-900)}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--r-2);overflow:hidden}
+.seg button{height:26px;padding:0 10px;font-size:12px;color:var(--paper-2)}
+.seg button.on{background:#282d24;color:var(--paper-0)}
+.search{flex:1;max-width:280px;display:flex;align-items:center;gap:7px;height:28px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-2);background:var(--ink-850);color:var(--paper-3)}
+.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:12px 14px;overflow-y:auto;overflow-x:hidden;min-height:0;align-content:start}
+@media (max-width:1320px){.board{grid-template-columns:repeat(3,minmax(0,1fr));}}
+.col{display:flex;flex-direction:column;min-height:0;gap:8px}
+.col h3{margin:0;display:flex;align-items:center;gap:7px;font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--paper-2);font-weight:600}
+.col h3 em{font-style:normal;font-family:var(--font-mono);color:var(--paper-3);font-size:10.5px}
+.col .stack{display:flex;flex-direction:column;gap:8px}
+
+.card{position:relative;border:1px solid var(--line);border-radius:var(--r-3);background:linear-gradient(180deg,#1b1f1a,#171a16);padding:10px;box-shadow:var(--shadow);cursor:grab}
+.card:hover{border-color:#414a3b}
+.card .shot{width:100%;aspect-ratio:16/9;border-radius:var(--r-2);background:
+   repeating-linear-gradient(135deg,#20251f 0 8px,#1c211b 8px 16px);border:1px solid var(--line-soft);margin-bottom:8px;position:relative;overflow:hidden}
+.card .shot .tag{position:absolute;left:6px;bottom:6px;font-family:var(--font-mono);font-size:10px;padding:2px 5px;border-radius:3px;background:#0d0f0c;border:1px solid var(--line);color:var(--paper-1)}
+.card .shot .ai{position:absolute;right:6px;top:6px;font-family:var(--font-mono);font-size:9.5px;padding:2px 5px;border-radius:3px;border:1px solid}
+.card .shot .ai.l0{color:var(--sage);border-color:#2f4432;background:#131a14}
+.card .shot .ai.l1{color:var(--amber);border-color:#5b4622;background:#1f1a10}
+.card .shot .ai.l2{color:#e08b7b;border-color:#5a2b23;background:#20110f}
+.card .t{font-size:12px;font-weight:550;line-height:1.3;margin-bottom:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .m{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.card .m .chip{height:19px;padding:0 6px;font-size:10.5px}
+.card .foot{display:grid;grid-template-columns:1fr;gap:2px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line-soft)}
+.card .foot .mono{font-size:10px;line-height:1.25;color:var(--paper-2)}
+.card .foot .cost{font-size:10.5px;color:var(--paper-1)}
+.card .foot .one{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.card .foot .cost{font-family:var(--font-mono);font-size:11px;color:var(--paper-1)}
+.card.blocked{border-color:#4b3025;background:linear-gradient(180deg,#1e1613,#1a1411)}
+.card.blocked .shot .tag{color:#e08b7b;border-color:#5a2b23}
+.card .flagblock{display:inline-flex;align-items:center;gap:4px;font-family:var(--font-mono);font-size:9.5px;color:#e08b7b;margin-bottom:5px}
+
+/* ---------- right inspector ---------- */
+.inspector{border-left:1px solid var(--line);background:var(--ink-900);display:flex;flex-direction:column;min-height:0;overflow:auto}
+.insp-head{padding:12px 14px;border-bottom:1px solid var(--line-soft)}
+.insp-head .eyebrow{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--paper-3)}
+.insp-head h2{margin:4px 0 6px;font-size:16px;letter-spacing:-.015em}
+.insp-body{padding:12px 14px;display:grid;gap:14px}
+.field label{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--paper-3);margin-bottom:5px}
+.field .val{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-2);background:var(--ink-850);font-size:12.5px}
+.field .val .hint{font-family:var(--font-mono);font-size:11px;color:var(--paper-3)}
+.group{border:1px solid var(--line-soft);border-radius:var(--r-3);overflow:hidden}
+.group header{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#191d18;border-bottom:1px solid var(--line-soft);font-size:11.5px;font-weight:600}
+.group .rows{display:grid}
+.row{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border-top:1px solid var(--line-soft);font-size:12px}
+.row:first-child{border-top:0}
+.row .sev{width:14px;flex:0 0 14px;font-family:var(--font-mono);font-size:11px;line-height:1.4}
+.row .sev.e{color:#e0796a}.row .sev.w{color:var(--amber)}.row .sev.i{color:var(--paper-2)}
+.row .body{min-width:0}
+.row .body .code{font-family:var(--font-mono);font-size:10.5px;color:var(--paper-2)}
+.row .body p{margin:2px 0 4px;color:var(--paper-1);line-height:1.35}
+.row .body a{font-size:11px;color:var(--copper-400);text-decoration:none;border-bottom:1px dotted rgba(227,150,90,.4)}
+.row .act{margin-left:auto;align-self:flex-start;height:22px;padding:0 7px;border:1px solid var(--line);border-radius:var(--r-1);font-size:11px;color:var(--paper-0);background:var(--ink-800);white-space:nowrap}
+.gate{padding:11px 12px;border-radius:var(--r-3);border:1px solid #4b3025;background:linear-gradient(180deg,#23150f,#1c120d);display:grid;gap:7px}
+.gate b{font-size:12.5px;color:#f0b7a6}
+.gate p{margin:0;font-size:11.5px;color:#cbb0a6;line-height:1.4}
+.gate .btn{width:100%;justify-content:center;background:#2a1a13;border-color:#5a3527;color:#f3c8ba}
+
+/* ---------- status bar ---------- */
+.statusbar{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 14px;border-top:1px solid var(--line);background:#101210;color:var(--paper-2);font-size:11.5px}
+.statusbar .item{display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:11px}
+.statusbar .item b{color:var(--paper-1);font-weight:500}
+.kbd{font-family:var(--font-mono);font-size:10px;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px;color:var(--paper-2)}
+
+@media (max-width:1180px){
+  .app{grid-template-columns:188px minmax(0,1fr)}
+  .inspector{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- top bar -->
+  <header class="topbar">
+    <div class="brand"><span class="mark"></span>Video Studio</div>
+    <div class="crumbs">
+      <span>Brand Kopi Nusantara</span><span class="dim">/</span>
+      <b>Review Blender Portable</b>
+      <span class="chip"><span class="dot" style="color:var(--copper-400)"></span>Shopee Affiliate</span>
+    </div>
+    <div class="spacer"></div>
+    <span class="chip ok"><span class="dot"></span>2 provider teruji</span>
+    <span class="chip warn"><span class="dot"></span>ruleset 23 hari</span>
+    <button class="btn ghost">Diagnostik</button>
+    <button class="btn primary">Render final <span class="kbd" style="border-color:#7c4a22;color:#3a2410">⌘↵</span></button>
+  </header>
+
+  <!-- left rail -->
+  <aside class="rail">
+    <div class="ws">
+      <div class="label">Workspace</div>
+      <div class="name"><span>Kopi Nusantara</span><span>▾</span></div>
+    </div>
+    <nav class="nav">
+      <a class="on" href="#"><svg class="k" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="4.5" height="10"/><rect x="9.5" y="3" width="4.5" height="6"/></svg>Papan produksi<span class="count">18</span></a>
+      <a href="#"><svg class="k" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 13V7m5 6V3m5 10V9"/></svg>Script</a>
+      <a href="#"><svg class="k" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="M2.5 8h11"/></svg>Aset<span class="count">412</span></a>
+      <a href="#"><svg class="k" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 6l6-3 6 3-6 3-6-3z"/><path d="M2 10l6 3 6-3"/></svg>Template</a>
+      <a href="#"><svg class="k" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 8.5l3 3 7-7"/></svg>Kepatuhan<span class="count">2</span></a>
+      <a href="#"><svg class="k" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 2"/></svg>Antrean render</a>
+      <a href="#"><svg class="k" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2v12M2 8h12"/></svg>Biaya</a>
+      <a href="#"><svg class="k" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="2.4"/><path d="M8 2v2M8 12v2M2 8h2M12 8h2"/></svg>3D &amp; Scene</a>
+      <a href="#"><svg class="k" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 4h10M3 8h10M3 12h6"/></svg>Pengaturan</a>
+    </nav>
+    <div class="rail-foot">
+      <div class="mono muted" style="display:flex;justify-content:space-between"><span>Biaya bulan ini</span><b style="color:var(--paper-0)">$41.18</b></div>
+      <div class="meter"><i style="width:41%"></i></div>
+      <div class="mono dim" style="display:flex;justify-content:space-between"><span>batas $100</span><span>folder lokal</span></div>
+    </div>
+  </aside>
+
+  <!-- center -->
+  <main class="main">
+    <div class="toolbar">
+      <div class="seg"><button class="on">Kanban</button><button>Wizard</button></div>
+      <div class="search">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+        Cari proyek, aset, shot
+      </div>
+      <div class="spacer"></div>
+      <span class="mono dim">7 kolom · 18 proyek</span>
+      <button class="btn">+ Proyek</button>
+    </div>
+
+    <section class="board">
+      <div class="col"><h3>Ide <em>4</em></h3><div class="stack">
+        <article class="card"><div class="shot"><span class="tag">9:16</span></div>
+          <div class="t">Racun dapur: rak bumbu lipat</div>
+          <div class="m"><span class="chip">Shopee</span><span class="chip">TikTok</span></div></article>
+        <article class="card"><div class="shot"><span class="tag">9:16</span></div>
+          <div class="t">Tutorial: blend 300W vs 600W</div>
+          <div class="m"><span class="chip">Long</span></div></article>
+        <article class="card"><div class="shot"><span class="tag">16:9</span></div>
+          <div class="t">Kopi robusta: proses giling</div>
+          <div class="m"><span class="chip">Long</span></div></article>
+      </div></div>
+
+      <div class="col"><h3>Script <em>5</em></h3><div class="stack">
+        <article class="card"><div class="shot"><span class="tag">9:16</span><span class="ai l0">L0</span></div>
+          <div class="t">Review Blender Portable 1.5L</div>
+          <div class="m"><span class="chip">Shopee</span><span class="chip">5 shot</span></div>
+          <div class="foot"><span class="mono">v3 · id-ID</span><div class="one"><span class="mono dim">biaya</span><span class="cost">$0.02</span></div></div></article>
+        <article class="card"><div class="shot"><span class="tag">9:16</span><span class="ai l1">L1</span></div>
+          <div class="t">3 alat masak murah ≤ Rp50rb</div>
+          <div class="m"><span class="chip">TikTok</span><span class="chip">6 shot</span></div>
+          <div class="foot"><span class="mono">v1 · id-ID</span><div class="one"><span class="mono dim">biaya</span><span class="cost">—</span></div></div></article>
+      </div></div>
+
+      <div class="col"><h3>Aset <em>3</em></h3><div class="stack">
+        <article class="card"><div class="shot"><span class="tag">demo</span><span class="ai l0">L0</span></div>
+          <div class="t">Footage produk: tuang adonan</div>
+          <div class="m"><span class="chip ok"><span class="dot"></span>28 s</span><span class="chip">1080p</span></div>
+          <div class="foot"><span class="mono">kamera asli</span><div class="one"><span class="mono dim">biaya</span><span class="cost">$0.00</span></div></div></article>
+      </div></div>
+
+      <div class="col"><h3>Review <em>2</em></h3><div class="stack">
+        <article class="card blocked"><div class="shot"><span class="tag">9:16</span><span class="ai l2">L2</span></div>
+          <div class="flagblock">■ diblokir kepatuhan</div>
+          <div class="t">Blender AI presenter review</div>
+          <div class="m"><span class="chip bad"><span class="dot"></span>SH-02</span><span class="chip bad"><span class="dot"></span>SH-03</span></div>
+          <div class="foot"><span class="mono">preflight gagal</span><div class="one"><span class="mono dim">estimasi</span><span class="cost">$1.84</span></div></div></article>
+        <article class="card"><div class="shot"><span class="tag">16:9</span><span class="ai l1">L1</span></div>
+          <div class="t">Kopi: dari kebun ke cangkir</div>
+          <div class="m"><span class="chip warn"><span class="dot"></span>TT-05</span><span class="chip">YouTube</span></div>
+          <div class="foot"><span class="mono">menunggu approve</span><div class="one"><span class="mono dim">estimasi</span><span class="cost">$4.10</span></div></div></article>
+      </div></div>
+
+      <div class="col"><h3>Render <em>2</em></h3><div class="stack">
+        <article class="card"><div class="shot"><span class="tag">9:16</span><span class="ai l0">L0</span></div>
+          <div class="t">Tips menyimpan kopi 1 minggu</div>
+          <div class="meter" style="margin:7px 0 5px"><i style="width:62%;background:var(--sage)"></i></div>
+          <div class="foot"><span class="mono">TTS shot 4/6 · 62%</span><div class="one"><span class="mono dim">aktual</span><span class="cost">$0.63</span></div></div></article>
+        <article class="card"><div class="shot"><span class="tag">9:16</span><span class="ai l0">L0</span></div>
+          <div class="t">Unboxing rak bumbu</div>
+          <div class="meter" style="margin:7px 0 5px"><i style="width:22%;background:var(--amber)"></i></div>
+          <div class="foot"><span class="mono">rate limited · 12 s</span><div class="one"><span class="mono dim">aktual</span><span class="cost">$0.21</span></div></div></article>
+      </div></div>
+
+      <div class="col"><h3>Selesai <em>2</em></h3><div class="stack">
+        <article class="card"><div class="shot"><span class="tag">9:16</span><span class="ai l0">L0</span></div>
+          <div class="t">Promo akhir bulan: grinder</div>
+          <div class="m"><span class="chip ok"><span class="dot"></span>checklist 6/6</span></div>
+          <div class="foot"><span class="mono">2 varian</span><div class="one"><span class="mono dim">biaya</span><span class="cost">$0.71</span></div></div></article>
+      </div></div>
+    </section>
+  </main>
+
+  <!-- right inspector -->
+  <aside class="inspector">
+    <div class="insp-head">
+      <div class="eyebrow">Varian · Shopee Video</div>
+      <h2>Kepatuhan &amp; gate</h2>
+      <div class="m" style="display:flex;gap:6px;flex-wrap:wrap">
+        <span class="chip bad"><span class="dot"></span>2 error</span>
+        <span class="chip warn"><span class="dot"></span>1 peringatan</span>
+        <span class="chip">ruleset@2026.11</span>
+      </div>
+    </div>
+    <div class="insp-body">
+
+      <div class="field">
+        <label>Tingkat AI</label>
+        <div class="val"><span id="ai-label">L2 · media realistis</span><span class="hint">maks L1 untuk Shopee</span></div>
+      </div>
+
+      <div class="group">
+        <header><span>Preflight Shopee</span><span class="mono dim">6 aturan</span></header>
+        <div class="rows">
+          <div class="row"><span class="sev e">✕</span><div class="body">
+            <div class="code">SH-02 · error</div>
+            <p>Video berlabel AI mematikan komisi Shopee.</p>
+            <a href="#">sumber · shopee.com.my · 1 Nov 2026</a></div>
+            <button class="act">Turunkan</button></div>
+          <div class="row"><span class="sev e">✕</span><div class="body">
+            <div class="code">SH-03 · error</div>
+            <p>Wajib shot produk, penggunaan, dan manfaat.</p>
+            <a href="#">sumber · shopee.sg · 4 Sep 2026</a></div>
+            <button class="act">Buka shot</button></div>
+          <div class="row"><span class="sev w">!</span><div class="body">
+            <div class="code">SH-09 · warning</div>
+            <p>Gaya visual mirip 2 proyek lain di workspace.</p>
+            <a href="#">sumber · shopee.sg</a></div>
+            <button class="act">Lihat</button></div>
+          <div class="row"><span class="sev" style="color:var(--sage)">✓</span><div class="body">
+            <div class="code">SH-07 · lolos</div>
+            <p>Konten dinamis 42 s, bukan still atau GIF.</p></div></div>
+        </div>
+      </div>
+
+      <div class="gate">
+        <b>Render final diblokir</b>
+        <p>2 error harus diselesaikan. Render parsial tetap bisa untuk uji.</p>
+        <button class="btn">Perbaiki otomatis: ganti presenter AI dengan footage asli</button>
+      </div>
+
+      <div class="group">
+        <header><span>Varian lain</span><span class="mono dim">3</span></header>
+        <div class="rows">
+          <div class="row"><span class="sev" style="color:var(--amber)">!</span><div class="body"><div class="code">TikTok · 9:16</div><p>Musik belum CML (TT-05)</p></div><button class="act">Ganti</button></div>
+          <div class="row"><span class="sev" style="color:var(--amber)">!</span><div class="body"><div class="code">Instagram · 9:16</div><p>Label Paid partnership belum</p></div><button class="act">Siapkan</button></div>
+          <div class="row"><span class="sev" style="color:var(--sage)">✓</span><div class="body"><div class="code">YouTube · 16:9</div><p>Deklarasi paid promotion siap</p></div></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Biaya</label>
+        <div class="val"><span>estimasi 1 shot regen</span><span class="hint">$0.15 · $0.05/s</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- status bar -->
+  <footer class="statusbar">
+    <span class="item">render <b>2 aktif</b></span>
+    <span class="item">antre <b>4 unit</b></span>
+    <span class="item">estimasi vs aktual <b>+7%</b></span>
+    <span class="item">disk <b>19.4 GB / 120 GB</b></span>
+    <div class="spacer"></div>
+    <span class="item"><span class="kbd">⇧⌘K</span> perintah</span>
+    <span class="item">v1.0.0-dev</span>
+  </footer>
+</div>
+<script>
+// Interaksi minimal: drag antar kolom, toggling segmen, dan gate
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{
+  b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+}));
+let dragged=null;
+document.querySelectorAll('.card').forEach(c=>{
+  c.addEventListener('dragstart',e=>{dragged=c;c.style.opacity=.5});
+  c.addEventListener('dragend',()=>{dragged.style.opacity=1;dragged=null});
+});
+document.querySelectorAll('.col').forEach(col=>{
+  col.addEventListener('dragover',e=>e.preventDefault());
+  col.addEventListener('drop',e=>{
+    e.preventDefault();
+    if(!dragged) return;
+    const stack=col.querySelector('.stack');
+    if(dragged.classList.contains('blocked') && col.querySelector('h3').textContent.startsWith('Render')){
+      dragged.animate([{transform:'translateX(0)'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],{duration:180});
+      return;
+    }
+    stack.appendChild(dragged);
+  });
+});
+</script>
+</body>
+</html>

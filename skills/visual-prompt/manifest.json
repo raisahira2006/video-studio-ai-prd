@@ -1,0 +1,33 @@
+{
+  "id": "visual-prompt",
+  "version": "1.0.0",
+  "task": "image",
+  "appliesTo": [
+    "short",
+    "long",
+    "shopee_affiliate"
+  ],
+  "requires": {
+    "capabilities": [
+      "script",
+      "image"
+    ],
+    "minContextTokens": 4000
+  },
+  "inputs": [
+    "shots[]",
+    "anchor"
+  ],
+  "outputs": [
+    "shots[] with provider_prompt"
+  ],
+  "budget": {
+    "maxTokensOut": 2500,
+    "maxUsdPerRun": 0.01
+  },
+  "evals": [
+    "evals/seven-fields.json",
+    "evals/one-action.json",
+    "evals/anchor-consistency.json"
+  ]
+}

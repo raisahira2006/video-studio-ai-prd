@@ -1,0 +1,31 @@
+{
+  "id": "hook-lab",
+  "version": "1.0.0",
+  "task": "script",
+  "appliesTo": [
+    "short",
+    "long",
+    "shopee_affiliate"
+  ],
+  "requires": {
+    "capabilities": [
+      "script"
+    ],
+    "minContextTokens": 4000
+  },
+  "inputs": [
+    "brief"
+  ],
+  "outputs": [
+    "variants[]",
+    "chosen"
+  ],
+  "budget": {
+    "maxTokensOut": 1200,
+    "maxUsdPerRun": 0.01
+  },
+  "evals": [
+    "evals/three-variants.json",
+    "evals/length-limits.json"
+  ]
+}

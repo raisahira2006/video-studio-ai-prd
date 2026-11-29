@@ -1,0 +1,480 @@
+-- =====================================================================
+-- Video Studio Desktop — Skema SQLite v1.1
+-- Tanggal: 2026-11-29  |  Turunan dari PRD.md v1.1 (FR-01..FR-11)
+-- Aturan: desktop single-user lokal. Semua waktu UTC ISO-8601 teks.
+--         API key TIDAK disimpan di sini (OS keychain, ADR-012).
+-- =====================================================================
+PRAGMA foreign_keys = ON;
+PRAGMA journal_mode = WAL;
+PRAGMA synchronous = NORMAL;
+
+-- ---------------------------------------------------------------- meta
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version        INTEGER PRIMARY KEY,
+  applied_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  name           TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  key            TEXT PRIMARY KEY,
+  value_json     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+-- ------------------------------------------------------------ workspace
+CREATE TABLE IF NOT EXISTS workspace (
+  id             TEXT PRIMARY KEY,
+  name           TEXT NOT NULL,
+  slug           TEXT NOT NULL UNIQUE,
+  brand_json     TEXT NOT NULL DEFAULT '{}',   -- logo_path, colors{}, fonts{}, voice_default
+  default_locale TEXT NOT NULL DEFAULT 'id-ID',
+  currency       TEXT NOT NULL DEFAULT 'USD',
+  monthly_budget REAL,                          -- NULL = tanpa batas (FR-01.4)
+  project_budget REAL,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  archived_at    TEXT
+);
+
+-- ------------------------------------------------------------- provider
+CREATE TABLE IF NOT EXISTS provider (
+  id             TEXT PRIMARY KEY,
+  kind           TEXT NOT NULL CHECK (kind IN
+                   ('openai','openai_compatible','anthropic','google','fal','replicate',
+                    'openrouter','elevenlabs','minimax','local_openai')),
+  display_name   TEXT NOT NULL,
+  base_url       TEXT,
+  auth_ref       TEXT,                          -- keychain service/account ref, BUKAN key
+  is_enabled     INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0,1)),
+  last_test_at   TEXT,
+  last_test_ok   INTEGER CHECK (last_test_ok IN (0,1)),
+  last_test_ms   INTEGER,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS model_catalog_meta (
+  provider_id     TEXT PRIMARY KEY REFERENCES provider(id) ON DELETE CASCADE,
+  catalog_version TEXT,
+  fetched_at      TEXT,
+  source          TEXT                          -- 'builtin' | 'remote'
+);
+
+CREATE TABLE IF NOT EXISTS model (
+  id             TEXT PRIMARY KEY,
+  provider_id    TEXT NOT NULL REFERENCES provider(id) ON DELETE CASCADE,
+  model_key      TEXT NOT NULL,                 -- id di API provider
+  display_name   TEXT NOT NULL,
+  tasks_json     TEXT NOT NULL DEFAULT '[]',    -- ["script","image",...]
+  pricing_unit   TEXT CHECK (pricing_unit IN ('per_second','per_character','per_image','per_token','per_request','free')),
+  price_json     TEXT NOT NULL DEFAULT '{}',    -- {"720p":0.157,"1080p":0.235}
+  limits_json    TEXT NOT NULL DEFAULT '{}',    -- max_duration, max_resolution, concurrency
+  is_custom      INTEGER NOT NULL DEFAULT 0,
+  is_enabled     INTEGER NOT NULL DEFAULT 1,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (provider_id, model_key)
+);
+
+-- mapping task -> model (FR-03)
+CREATE TABLE IF NOT EXISTS task_model (
+  scope_type     TEXT NOT NULL CHECK (scope_type IN ('workspace','project')),
+  scope_id       TEXT NOT NULL,
+  task           TEXT NOT NULL CHECK (task IN
+                   ('research','script','image','video','tts','music','subtitle','vision','scene3d')),
+  model_id       TEXT NOT NULL REFERENCES model(id) ON DELETE RESTRICT,
+  fallback_model_id TEXT REFERENCES model(id) ON DELETE SET NULL,
+  is_active      INTEGER NOT NULL DEFAULT 1,
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (scope_type, scope_id, task)
+);
+
+-- ------------------------------------------------------ task & kategori
+CREATE TABLE IF NOT EXISTS video_category (
+  id                TEXT PRIMARY KEY,            -- 'short' | 'long' | 'shopee_affiliate'
+  display_name      TEXT NOT NULL,
+  aspect_ratios_json TEXT NOT NULL,              -- ['9:16']
+  duration_min_s    INTEGER NOT NULL,
+  duration_max_s    INTEGER NOT NULL,
+  scene_min         INTEGER NOT NULL,
+  scene_max         INTEGER NOT NULL,
+  structure_json    TEXT NOT NULL,               -- ["hook","body","cta"]
+  required_shots_json TEXT NOT NULL DEFAULT '[]',-- ["product","usage","benefit"]
+  compliance_profile TEXT NOT NULL REFERENCES compliance_profile(id),
+  max_ai_level      INTEGER NOT NULL DEFAULT 2 CHECK (max_ai_level BETWEEN 0 AND 2),
+  CHECK (duration_min_s > 0 AND duration_max_s >= duration_min_s)
+);
+
+-- --------------------------------------------------------- compliance
+CREATE TABLE IF NOT EXISTS compliance_profile (
+  id             TEXT PRIMARY KEY,               -- 'shopee_id','youtube','meta','tiktok','short_generic'
+  display_name   TEXT NOT NULL,
+  country        TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS compliance_ruleset (
+  id             TEXT PRIMARY KEY,               -- 'compliance-ruleset@2026.11'
+  profile_id     TEXT NOT NULL REFERENCES compliance_profile(id),
+  version_label  TEXT NOT NULL,
+  effective_date TEXT NOT NULL,
+  checked_date   TEXT NOT NULL,
+  source_note    TEXT,
+  is_current     INTEGER NOT NULL DEFAULT 1,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS compliance_rule (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  ruleset_id     TEXT NOT NULL REFERENCES compliance_ruleset(id) ON DELETE CASCADE,
+  code           TEXT NOT NULL,                  -- 'SH-02','YT-01','FB-01','TT-05'
+  title          TEXT NOT NULL,
+  severity       TEXT NOT NULL CHECK (severity IN ('error','warning','info')),
+  check_kind     TEXT NOT NULL CHECK (check_kind IN
+                   ('ai_level','asset_watermark','required_shot','duration','aspect',
+                    'music_license','title_card','disclosure','claim_lint','dynamic_content','account_type')),
+  params_json    TEXT NOT NULL DEFAULT '{}',
+  message        TEXT NOT NULL,
+  fix_hint       TEXT,
+  source_url     TEXT,
+  source_date    TEXT,
+  deprecated_on  TEXT,
+  UNIQUE (ruleset_id, code)
+);
+
+CREATE TABLE IF NOT EXISTS compliance_check (
+  id             TEXT PRIMARY KEY,
+  project_id     TEXT NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+  variant_id     TEXT REFERENCES project_variant(id) ON DELETE CASCADE,
+  ruleset_id     TEXT NOT NULL REFERENCES compliance_ruleset(id),
+  status         TEXT NOT NULL CHECK (status IN ('pass','warning','fail')),
+  checked_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS compliance_finding (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  check_id       TEXT NOT NULL REFERENCES compliance_check(id) ON DELETE CASCADE,
+  rule_code      TEXT NOT NULL,
+  severity       TEXT NOT NULL CHECK (severity IN ('error','warning','info')),
+  field          TEXT,
+  message        TEXT NOT NULL,
+  fix_hint       TEXT,
+  source_url     TEXT
+);
+
+CREATE TABLE IF NOT EXISTS post_checklist (
+  id             TEXT PRIMARY KEY,
+  variant_id     TEXT NOT NULL REFERENCES project_variant(id) ON DELETE CASCADE,
+  items_json     TEXT NOT NULL,                  -- [{item, done, done_at, proof_path}]
+  completed_at   TEXT,
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+-- -------------------------------------------------------------- asset
+CREATE TABLE IF NOT EXISTS asset (
+  id             TEXT PRIMARY KEY,
+  sha256         TEXT NOT NULL,
+  kind           TEXT NOT NULL CHECK (kind IN
+                   ('video','image','audio','music','font','lottie','three_scene','blender_render','subtitle')),
+  rel_path       TEXT NOT NULL,                  -- assets/ab/abcdef....mp4
+  ext            TEXT NOT NULL,
+  bytes          INTEGER NOT NULL,
+  duration_ms    INTEGER,
+  width          INTEGER,
+  height         INTEGER,
+  fps            REAL,
+  has_audio      INTEGER,
+  source_kind    TEXT NOT NULL CHECK (source_kind IN
+                   ('upload','stock','ai_generated','threejs','blender','tts','screen_record','template')),
+  license_json   TEXT NOT NULL DEFAULT '{}',     -- {type:'cc0|licensed|own|cml|unknown', note}
+  ai_level       INTEGER NOT NULL DEFAULT 0 CHECK (ai_level BETWEEN 0 AND 2),
+  has_watermark  INTEGER NOT NULL DEFAULT 0 CHECK (has_watermark IN (0,1)),
+  consent_json   TEXT,                           -- untuk wajah sintetis (SH-13)
+  provider_id    TEXT REFERENCES provider(id) ON DELETE SET NULL,
+  model_id       TEXT REFERENCES model(id) ON DELETE SET NULL,
+  meta_json      TEXT NOT NULL DEFAULT '{}',     -- probe output, prompt, seed
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_asset_sha_path ON asset(sha256, rel_path);
+CREATE INDEX IF NOT EXISTS ix_asset_sha ON asset(sha256);
+CREATE INDEX IF NOT EXISTS ix_asset_kind ON asset(kind, source_kind);
+
+CREATE TABLE IF NOT EXISTS asset_tag (
+  asset_id       TEXT NOT NULL REFERENCES asset(id) ON DELETE CASCADE,
+  tag            TEXT NOT NULL,
+  PRIMARY KEY (asset_id, tag)
+);
+
+CREATE TABLE IF NOT EXISTS asset_usage (
+  asset_id       TEXT NOT NULL REFERENCES asset(id) ON DELETE CASCADE,
+  ref_type       TEXT NOT NULL CHECK (ref_type IN ('project','shot','template','workspace_brand')),
+  ref_id         TEXT NOT NULL,
+  PRIMARY KEY (asset_id, ref_type, ref_id)
+);
+
+-- -------------------------------------------------------------- produk
+CREATE TABLE IF NOT EXISTS product (
+  id             TEXT PRIMARY KEY,
+  workspace_id   TEXT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE,
+  platform       TEXT NOT NULL DEFAULT 'shopee' CHECK (platform IN ('shopee','other')),
+  name           TEXT NOT NULL,
+  url            TEXT,                           -- referensi manual, bukan scraping
+  price_amount   REAL,
+  price_currency TEXT DEFAULT 'IDR',
+  category       TEXT,
+  facts_json     TEXT NOT NULL DEFAULT '{}',     -- fakta listing untuk script (bahan klaim)
+  notes          TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS product_asset (
+  product_id     TEXT NOT NULL REFERENCES product(id) ON DELETE CASCADE,
+  asset_id       TEXT NOT NULL REFERENCES asset(id) ON DELETE CASCADE,
+  role           TEXT NOT NULL CHECK (role IN ('hero','usage','benefit','packaging','listing_photo')),
+  PRIMARY KEY (product_id, asset_id, role)
+);
+
+-- ------------------------------------------------------------- course
+CREATE TABLE IF NOT EXISTS brief (
+  id             TEXT PRIMARY KEY,
+  project_id     TEXT NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+  topic          TEXT NOT NULL,
+  audience       TEXT,
+  tone           TEXT,
+  language       TEXT NOT NULL DEFAULT 'id-ID',
+  key_points_json TEXT NOT NULL DEFAULT '[]',
+  constraints_json TEXT NOT NULL DEFAULT '{}',
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+-- ------------------------------------------------------------ template
+CREATE TABLE IF NOT EXISTS template (
+  id             TEXT PRIMARY KEY,
+  name           TEXT NOT NULL,
+  category_id    TEXT REFERENCES video_category(id) ON DELETE SET NULL,
+  aspect_ratio   TEXT NOT NULL,
+  engine         TEXT NOT NULL CHECK (engine IN ('html_react','remotion','threejs','mixed')),
+  manifest_json  TEXT NOT NULL,                  -- slot, durasi, caption style, dsb.
+  required_slots_json TEXT NOT NULL DEFAULT '[]',
+  version        TEXT NOT NULL DEFAULT '1.0.0',
+  is_builtin     INTEGER NOT NULL DEFAULT 1,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+-- -------------------------------------------------------------- project
+CREATE TABLE IF NOT EXISTS project (
+  id             TEXT PRIMARY KEY,
+  workspace_id   TEXT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE,
+  title          TEXT NOT NULL,
+  category_id    TEXT NOT NULL REFERENCES video_category(id) ON DELETE RESTRICT,
+  product_id     TEXT REFERENCES product(id) ON DELETE SET NULL,
+  template_id    TEXT REFERENCES template(id) ON DELETE SET NULL,
+  pipeline_stage TEXT NOT NULL DEFAULT 'idea' CHECK (pipeline_stage IN
+                   ('idea','script','assets','template','review','render','done','archived')),
+  ai_level       INTEGER NOT NULL DEFAULT 0 CHECK (ai_level BETWEEN 0 AND 2),
+  budget_limit   REAL,
+  currency       TEXT NOT NULL DEFAULT 'USD',
+  target_duration_s INTEGER,
+  metadata_json  TEXT NOT NULL DEFAULT '{}',
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  archived_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_project_stage ON project(workspace_id, pipeline_stage);
+
+CREATE TABLE IF NOT EXISTS project_variant (
+  id             TEXT PRIMARY KEY,
+  project_id     TEXT NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+  platform       TEXT NOT NULL CHECK (platform IN ('shopee_video','youtube','youtube_shorts','instagram','facebook','tiktok','local')),
+  aspect_ratio   TEXT NOT NULL,
+  duration_s     INTEGER,
+  compliance_profile_id TEXT REFERENCES compliance_profile(id),
+  ai_disclosure_json TEXT NOT NULL DEFAULT '{}', -- {required:true, label_text, toggle_name}
+  music_license  TEXT CHECK (music_license IN ('cml','licensed','own','none','unknown')),
+  account_type   TEXT,                           -- 'fan_page','personal','business','creator'
+  disclosure_text TEXT,
+  status         TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','ready','published','failed')),
+  final_asset_id TEXT REFERENCES asset(id) ON DELETE SET NULL,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (project_id, platform, aspect_ratio)
+);
+
+-- --------------------------------------------------------------- script
+CREATE TABLE IF NOT EXISTS script (
+  id             TEXT PRIMARY KEY,
+  project_id     TEXT NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+  version        INTEGER NOT NULL,
+  status         TEXT NOT NULL DEFAULT 'draft' CHECK (status IN
+                   ('draft','generated','edited','approved','rejected')),
+  language       TEXT NOT NULL DEFAULT 'id-ID',
+  content_md     TEXT NOT NULL,
+  content_json   TEXT NOT NULL,                  -- scenes[{index,hook,vo,visual_prompt,duration_s}]
+  approved_hash  TEXT,
+  approved_at    TEXT,
+  generated_by_model_id TEXT REFERENCES model(id) ON DELETE SET NULL,
+  prompt_version TEXT,
+  cost_usd       REAL,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (project_id, version)
+);
+CREATE INDEX IF NOT EXISTS ix_script_status ON script(project_id, status);
+
+-- ----------------------------------------------------------------- shot
+CREATE TABLE IF NOT EXISTS shot (
+  id             TEXT PRIMARY KEY,
+  project_id     TEXT NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+  script_id      TEXT REFERENCES script(id) ON DELETE SET NULL,
+  order_index    INTEGER NOT NULL,
+  role           TEXT NOT NULL CHECK (role IN
+                   ('hook','body','product','usage','benefit','cta','transition','outro')),
+  vo_text        TEXT,
+  visual_prompt  TEXT,
+  target_duration_ms INTEGER NOT NULL,
+  asset_kind     TEXT NOT NULL CHECK (asset_kind IN ('video','image','three_scene','blender_render','stock','none')),
+  source_asset_id TEXT REFERENCES asset(id) ON DELETE SET NULL,
+  generated_asset_id TEXT REFERENCES asset(id) ON DELETE SET NULL,
+  ai_level       INTEGER NOT NULL DEFAULT 0 CHECK (ai_level BETWEEN 0 AND 2),
+  is_real_product INTEGER NOT NULL DEFAULT 0,
+  status         TEXT NOT NULL DEFAULT 'pending' CHECK (status IN
+                   ('pending','queued','generating','ready','failed','skipped')),
+  error_message  TEXT,
+  UNIQUE (project_id, order_index)
+);
+CREATE INDEX IF NOT EXISTS ix_shot_status ON shot(project_id, status);
+
+-- ------------------------------------------------------------- render
+CREATE TABLE IF NOT EXISTS render_job (
+  id             TEXT PRIMARY KEY,
+  project_id     TEXT NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+  variant_id     TEXT REFERENCES project_variant(id) ON DELETE SET NULL,
+  script_hash    TEXT NOT NULL,
+  state          TEXT NOT NULL DEFAULT 'queued' CHECK (state IN
+                   ('queued','running','paused','completed','failed','cancelled')),
+  progress_pct   REAL NOT NULL DEFAULT 0,
+  estimate_usd   REAL,
+  estimate_confidence TEXT CHECK (estimate_confidence IN ('high','medium','low')),
+  actual_usd     REAL,
+  output_asset_id TEXT REFERENCES asset(id) ON DELETE SET NULL,
+  started_at     TEXT,
+  finished_at    TEXT,
+  error_message  TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS ix_render_job_state ON render_job(state);
+
+CREATE TABLE IF NOT EXISTS render_unit (
+  id             TEXT PRIMARY KEY,
+  job_id         TEXT NOT NULL REFERENCES render_job(id) ON DELETE CASCADE,
+  shot_id        TEXT NOT NULL REFERENCES shot(id) ON DELETE CASCADE,
+  kind           TEXT NOT NULL CHECK (kind IN ('tts','image','video','scene','blender','assembly','subtitle')),
+  state          TEXT NOT NULL DEFAULT 'queued' CHECK (state IN
+                   ('queued','running','done','failed','skipped')),
+  attempts       INTEGER NOT NULL DEFAULT 0,
+  provider_id    TEXT REFERENCES provider(id) ON DELETE SET NULL,
+  model_id       TEXT REFERENCES model(id) ON DELETE SET NULL,
+  price_snapshot_json TEXT NOT NULL DEFAULT '{}', -- FR-09.2
+  cost_usd       REAL,
+  output_asset_id TEXT REFERENCES asset(id) ON DELETE SET NULL,
+  log_path       TEXT,
+  started_at     TEXT,
+  finished_at    TEXT,
+  request_hash   TEXT                            -- idempotensi & resume
+);
+CREATE INDEX IF NOT EXISTS ix_unit_job ON render_unit(job_id, state);
+
+-- --------------------------------------------------------------- biaya
+CREATE TABLE IF NOT EXISTS cost_ledger (
+  id             TEXT PRIMARY KEY,
+  occurred_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  workspace_id   TEXT REFERENCES workspace(id) ON DELETE CASCADE,
+  project_id     TEXT REFERENCES project(id) ON DELETE SET NULL,
+  job_id         TEXT REFERENCES render_job(id) ON DELETE SET NULL,
+  provider_id    TEXT REFERENCES provider(id) ON DELETE SET NULL,
+  model_id       TEXT REFERENCES model(id) ON DELETE SET NULL,
+  task           TEXT NOT NULL,
+  unit           TEXT NOT NULL,
+  qty            REAL NOT NULL,
+  price_snapshot REAL NOT NULL,
+  amount_usd     REAL NOT NULL,
+  status         TEXT NOT NULL CHECK (status IN ('ok','error','cancelled')),
+  external_ref   TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_ledger_time ON cost_ledger(occurred_at);
+CREATE INDEX IF NOT EXISTS ix_ledger_project ON cost_ledger(project_id);
+
+-- ------------------------------------------------------------- musik
+CREATE TABLE IF NOT EXISTS music_track (
+  id             TEXT PRIMARY KEY,
+  title          TEXT NOT NULL,
+  artist         TEXT,
+  license_type   TEXT NOT NULL CHECK (license_type IN ('cml','royalty_free','owned','unknown')),
+  license_note   TEXT,
+  commercial_ok  INTEGER NOT NULL DEFAULT 0 CHECK (commercial_ok IN (0,1)),
+  asset_id       TEXT REFERENCES asset(id) ON DELETE SET NULL,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+-- --------------------------------------------------- 3D / MCP / animasi
+CREATE TABLE IF NOT EXISTS scene_file (
+  id             TEXT PRIMARY KEY,
+  project_id     TEXT REFERENCES project(id) ON DELETE CASCADE,
+  engine         TEXT NOT NULL CHECK (engine IN ('threejs','blender')),
+  code_path      TEXT NOT NULL,
+  params_json    TEXT NOT NULL DEFAULT '{}',
+  preview_asset_id TEXT REFERENCES asset(id) ON DELETE SET NULL,
+  last_render_at TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS mcp_server (
+  id             TEXT PRIMARY KEY,
+  name           TEXT NOT NULL,
+  transport      TEXT NOT NULL CHECK (transport IN ('stdio','http')),
+  command        TEXT,
+  url            TEXT,
+  requires_confirm INTEGER NOT NULL DEFAULT 1,
+  status         TEXT NOT NULL DEFAULT 'unknown' CHECK (status IN ('unknown','ok','error','missing')),
+  last_check_at  TEXT,
+  config_json    TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE IF NOT EXISTS mcp_call_log (
+  id             TEXT PRIMARY KEY,
+  server_id      TEXT REFERENCES mcp_server(id) ON DELETE SET NULL,
+  tool           TEXT NOT NULL,
+  args_json      TEXT,
+  ok             INTEGER NOT NULL,
+  duration_ms    INTEGER,
+  error_message  TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+-- --------------------------------------------------------------- log/audit
+CREATE TABLE IF NOT EXISTS activity_log (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  entity_type    TEXT NOT NULL,
+  entity_id      TEXT NOT NULL,
+  action         TEXT NOT NULL,
+  actor          TEXT NOT NULL DEFAULT 'owner',
+  detail_json    TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS ix_activity_entity ON activity_log(entity_type, entity_id);
+
+-- --------------------------------------------------------------- views
+CREATE VIEW IF NOT EXISTS v_project_cost AS
+SELECT p.id AS project_id, p.title, w.name AS workspace,
+       COALESCE(SUM(CASE WHEN l.status='ok' THEN l.amount_usd END),0) AS spent_usd,
+       p.budget_limit
+FROM project p
+JOIN workspace w ON w.id = p.workspace_id
+LEFT JOIN cost_ledger l ON l.project_id = p.id
+GROUP BY p.id;
+
+CREATE VIEW IF NOT EXISTS v_variant_readiness AS
+SELECT v.id AS variant_id, v.project_id, v.platform,
+       (SELECT COUNT(*) FROM compliance_check c
+         WHERE c.variant_id = v.id AND c.status='fail') AS fail_count,
+       (SELECT COUNT(*) FROM post_checklist pc
+         WHERE pc.variant_id = v.id AND pc.completed_at IS NOT NULL) AS checklist_done,
+       v.status
+FROM project_variant v;

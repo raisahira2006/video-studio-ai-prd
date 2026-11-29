@@ -1,0 +1,85 @@
+-- =====================================================================
+-- Seed minimal: kategori, profil kepatuhan, ruleset (Shopee/YouTube/Meta/TikTok),
+-- provider/model contoh, template, musik. Bukan data user.
+-- Dijalankan setelah schema.sql.
+-- =====================================================================
+PRAGMA foreign_keys = ON;
+
+-- ------------------------------------------------------------- provider
+INSERT INTO provider (id, kind, display_name, base_url, auth_ref) VALUES
+  ('prov_openai',      'openai',            'OpenAI',        'https://api.openai.com/v1',        'keychain:video-studio/openai'),
+  ('prov_anthropic',   'anthropic',         'Anthropic',     'https://api.anthropic.com',        'keychain:video-studio/anthropic'),
+  ('prov_gemini',      'google',            'Google Gemini', 'https://generativelanguage.googleapis.com', 'keychain:video-studio/gemini'),
+  ('prov_fal',         'fal',               'fal.ai',        'https://fal.run',                  'keychain:video-studio/fal'),
+  ('prov_openrouter',  'openrouter',        'OpenRouter',    'https://openrouter.ai/api/v1',     'keychain:video-studio/openrouter'),
+  ('prov_eleven',      'elevenlabs',        'ElevenLabs',    'https://api.elevenlabs.io',        'keychain:video-studio/elevenlabs'),
+  ('prov_minimax',     'minimax',           'MiniMax',       'https://api.minimax.chat',         'keychain:video-studio/minimax');
+
+-- ---------------------------------------------------------------- model
+INSERT INTO model (id, provider_id, model_key, display_name, tasks_json, pricing_unit, price_json, limits_json) VALUES
+  ('m_gpt_script','prov_openai','gpt-5','GPT-5 (script)','["script","research","vision"]','per_token','{"in":0.00000125,"out":0.00001}','{"max_out_tokens":32000}'),
+  ('m_claude_script','prov_anthropic','claude-sonnet-4.6','Claude Sonnet 4.6','["script","research","vision"]','per_token','{"in":0.000003,"out":0.000015}','{"max_out_tokens":64000}'),
+  ('m_gemini_script','prov_gemini','gemini-3.1-pro','Gemini 3.1 Pro','["script","research","vision"]','per_token','{"in":0.00000125,"out":0.00001}','{}'),
+  ('m_veo_lite','prov_fal','fal-ai/veo3.1/lite','Veo 3.1 Lite','["video"]','per_second','{"720p":0.05,"1080p":0.08}','{"max_duration_s":8,"aspect_ratios":["16:9","9:16"]}'),
+  ('m_kling_pro','prov_fal','fal-ai/kling-video/v3/pro','Kling 3.0 Pro','["video"]','per_second','{"720p_audio":0.168,"720p_silent":0.112}','{"max_duration_s":15}'),
+  ('m_seedance_mini','prov_fal','bytedance/seedance-2.0/mini','Seedance 2.0 Mini','["video"]','per_second','{"480p":0.07,"720p":0.15}','{"max_duration_s":15}'),
+  ('m_flux_img','prov_fal','fal-ai/flux-3/text-to-image','FLUX 3','["image"]','per_image','{"default":0.048}','{}'),
+  ('m_eleven_flash','prov_eleven','eleven_flash_v2_5','ElevenLabs Flash v2.5','["tts"]','per_character','{"per_1m":40}','{}'),
+  ('m_eleven_v4','prov_eleven','eleven_v4','ElevenLabs v4','["tts"]','per_character','{"per_1m":80}','{}'),
+  ('m_minimax_turbo','prov_minimax','speech-2.8-turbo','MiniMax Speech 2.8 Turbo','["tts"]','per_character','{"per_1m":60}','{}'),
+  ('m_kokoro_local','prov_openai','kokoro-82m','Kokoro 82M (lokal)','["tts"]','free','{"cost":0}','{}'),
+  ('m_whisper_local','prov_openai','whisper-large-v3-turbo','Whisper (lokal)','["subtitle"]','free','{"cost":0}','{}');
+
+-- ------------------------------------------------------- compliance set
+INSERT INTO compliance_profile (id, display_name, country) VALUES
+  ('short_generic','Short generic',''),
+  ('long_generic','Long generic',''),
+  ('shopee_id','Shopee Indonesia','ID'),
+  ('youtube','YouTube',''),
+  ('meta','Instagram & Facebook',''),
+  ('tiktok','TikTok','');
+
+INSERT INTO compliance_ruleset (id, profile_id, version_label, effective_date, checked_date, source_note) VALUES
+  ('rs_shopee_2026_11','shopee_id','2026.11','2026-11-06','2026-11-29','Shopee Video AIGC + Creator Levelling + Affiliate T&C'),
+  ('rs_youtube_2026_11','youtube','2026.11','2026-09-01','2026-11-29','YouTube Branded Content + GenAI disclosure'),
+  ('rs_meta_2026_11','meta','2026.11','2026-11-01','2026-11-29','Meta Branded Content Policies'),
+  ('rs_tiktok_2026_11','tiktok','2026.11','2026-10-30','2026-11-29','TikTok Branded Content + AIGC + Commercial Music');
+
+INSERT INTO compliance_rule (ruleset_id, code, title, severity, check_kind, params_json, message, fix_hint, source_url, source_date) VALUES
+  ('rs_shopee_2026_11','SH-02','AI Level 2 mematikan komisi Shopee','error','ai_level','{"max_ai_level":1}','Video berlabel AI di Shopee Video mematikan komisi Shopee (AMS tetap).','Gunakan footage produk asli; turunkan AI Level ke L0/L1.','https://seller.shopee.com.my/edu/article/27547','2026-11-01'),
+  ('rs_shopee_2026_11','SH-03','Wajib shot produk + penggunaan + manfaat','error','required_shot','{"shots":["product","usage","benefit"]}','Video produk Shopee wajib menampilkan produk fisik dan mendemonstrasikan penggunaan serta manfaat.','Tambahkan shot product/usage/benefit berisi footage asli.','https://help.shopee.sg/portal/10/article/199073','2026-09-04'),
+  ('rs_shopee_2026_11','SH-07','Konten harus dinamis (bukan still/GIF)','error','dynamic_content','{"min_dynamic_s":3}','Still image, slideshow, dan GIF tidak valid di Shopee Video.','Pastikan ≥3 detik konten bergerak.','https://help.shopee.sg/portal/10/article/199073','2026-09-04'),
+  ('rs_shopee_2026_11','SH-08','Tanpa watermark pihak ketiga','error','asset_watermark','{"allow":false}','Asset ber-watermark pihak ketiga dilarang.','Ganti asset atau gunakan export bersih watermark.','https://help.shopee.sg/portal/10/article/199073','2026-09-04'),
+  ('rs_shopee_2026_11','SH-10','Durasi Shopee Video 15–60 detik','error','duration','{"min_s":15,"max_s":60}','Durasi video di luar rentang 15–60 detik.','Sesuaikan durasi shot.','https://help.shopee.sg/portal/10/article/171649','2026-09-04'),
+  ('rs_shopee_2026_11','SH-01','Label AI wajib bila konten AI','warning','disclosure','{"toggle":"Konten dihasilkan AI"}','Konten AI wajib dilabeli sebelum posting.','Aktifkan toggle Konten dihasilkan AI atau label #BuatanAI.','https://help.shopee.co.id/portal/10/article/197077','2026-08-11'),
+  ('rs_shopee_2026_11','SH-04','AI tidak boleh mengubah atribut produk','error','claim_lint','{"patterns":["warna berubah","lebih besar","lebih kecil"]}','AI tidak boleh mengubah fitur, warna, ukuran, bahan, atau bentuk produk.','Gunakan foto/video produk asli.','https://help.shopee.sg/portal/10/article/201777','2026-11-06'),
+  ('rs_youtube_2026_11','YT-01','Deklarasi paid promotion','error','disclosure','{"toggle":"Paid promotion"}','Konten affiliate wajib dideklarasikan sebagai branded content.','Aktifkan deklarasi di YouTube Studio.','https://support.google.com/youtube/answer/17596007','2026-09-01'),
+  ('rs_youtube_2026_11','YT-02','Label AI untuk media realistis','error','ai_level','{"requires_label_at":2}','Media realistis hasil AI wajib label "AI use".','Aktifkan AI use di Studio atau ganti dengan footage asli.','https://support.google.com/youtube/answer/14328491','2026-05-01'),
+  ('rs_meta_2026_11','IG-01','Paid partnership untuk affiliate link','error','disclosure','{"toggle":"Paid partnership"}','Post berisi affiliate link wajib label Paid partnership.','Aktifkan branded content tools dan tambahkan label.','https://help.instagram.com/616901995832907','2026-11-01'),
+  ('rs_meta_2026_11','FB-01','Tanpa title card di 3 detik pertama','error','title_card','{"max_card_start_s":3}','Branded content dilarang menampilkan title card di 3 detik pertama.','Mulai dengan footage; geser title card setelah 3 detik.','https://business.facebook.com/policies/brandedcontent/','2026-11-01'),
+  ('rs_meta_2026_11','FB-04','Shopee via Facebook harus fan page','error','account_type','{"allowed":["fan_page"]}','Konten affiliate Shopee di Facebook hanya boleh lewat fan page.','Ganti akun target ke fan page.','https://help.shopee.sg/portal/4/article/77189-Shopee-Affiliate-Program','2026-11-06'),
+  ('rs_tiktok_2026_11','TT-01','Toggle komersial wajib','error','disclosure','{"toggle":"Disclose commercial content"}','Konten affiliate adalah branded content; toggle komersial wajib.','Aktifkan Disclose commercial content → Paid partnership.','https://ads.us.tiktok.com/resources/help/article/about-the-content-disclosure-setting-for-creators','2026-04-01'),
+  ('rs_tiktok_2026_11','TT-05','Musik wajib CML/lisensi komersial','error','music_license','{"allowed":["cml","licensed","own"]}','Konten komersial hanya boleh memakai Commercial Music Library atau lisensi sendiri.','Pilih track ber-tag CML/lisensi komersial.','https://www.soundstripe.com/blogs/tiktok-music-licensing-rules','2026-11-01'),
+  ('rs_tiktok_2026_11','TT-06','Butuh konten dinamis ≥3 detik','error','dynamic_content','{"min_dynamic_s":3}','Still frame, loop, dan slideshow berisiko ditolak.','Pastikan konten bergerak di awal.','https://ugc.live/tiktok-faceless-affiliate-policy','2026-11-22'),
+  ('rs_tiktok_2026_11','TT-03','Label AI-generated untuk media realistik','error','ai_level','{"requires_label_at":2}','Media sintetis realistis wajib label AI-generated.','Aktifkan label AI-generated.','https://moras.ai/blog/tiktok-ai-content-rules','2026-11-20');
+
+-- ------------------------------------------------------------- kategori
+INSERT INTO video_category (id, display_name, aspect_ratios_json, duration_min_s, duration_max_s, scene_min, scene_max, structure_json, required_shots_json, compliance_profile, max_ai_level) VALUES
+  ('short','Short','["9:16"]',15,60,4,10,'["hook","body","cta"]','["hook","cta"]','short_generic',2),
+  ('long','Long','["16:9"]',180,900,20,80,'["cold_open","chapter","recap","cta"]','["hook","cta"]','long_generic',2),
+  ('shopee_affiliate','Shopee Affiliate','["9:16","1:1"]',15,60,3,8,'["hook","problem","demo","benefit","cta"]','["product","usage","benefit"]','shopee_id',1);
+
+-- -------------------------------------------------------------- template
+INSERT INTO template (id, name, category_id, aspect_ratio, engine, manifest_json, required_slots_json, is_builtin) VALUES
+  ('tpl_vertical_fast','Vertical Fast','short','9:16','html_react','{"caption":"bold","transition":"cut","safe_area":{"top":0.12,"bottom":0.18}}','["hook_visual","body_visuals","cta_visual"]',1),
+  ('tpl_chaptered','Chaptered Documentary','long','16:9','remotion','{"chapters":true,"lower_third":true,"broll_period_s":6}','["cold_open","chapter_cards","recap"]',1),
+  ('tpl_shopee_demo','Shopee Demo','shopee_affiliate','9:16','html_react','{"caption":"bold","title_card_after_s":3,"product_focus":true,"price_badge":true}','["product","usage","benefit","cta"]',1),
+  ('tpl_shopee_unboxing','Shopee Unboxing','shopee_affiliate','9:16','html_react','{"title_card_after_s":3,"hands_only":true}','["product","usage","benefit"]',1);
+
+-- ---------------------------------------------------------------- musik
+INSERT INTO music_track (id, title, artist, license_type, license_note, commercial_ok) VALUES
+  ('mtr_cml_upbeat','Upbeat Commercial 01','CML Catalog','cml','TikTok Commercial Music Library',1),
+  ('mtr_rf_chill','Chill Business 02','Royalty Free Co','royalty_free','Lisensi komersial per-seat',1),
+  ('mtr_unknown_sample','Unknown Sample','-','unknown','Tidak jelas',0);
+
+INSERT INTO schema_migrations (version, name) VALUES (1, 'initial-schema');

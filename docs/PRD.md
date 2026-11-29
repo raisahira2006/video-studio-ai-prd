@@ -1,0 +1,310 @@
+# PRD — Video Studio Desktop
+**Versi:** 1.1 · **Tanggal:** 2026-11-29 · **Status:** draft untuk review
+**Sumber riset:** [RESEARCH.md](RESEARCH.md) v1.1 · **Keputusan:** [DECISIONS.md](DECISIONS.md), [ADR-001..016](adr/)
+**Nama kerja:** `video-studio` (kode) / "Video Studio" (produk)
+
+Dokumen ini adalah **sumber kebenaran**. Dokumen turunan (FSD, TRD, DATABASE, CLOUD, FLOWS, RBAC, QA, SECURITY, OPS, ROADMAP) mengutip ID di sini dan **kalah** jika berbeda.
+
+---
+
+## 1. Ringkasan & masalah
+
+Pembuat konten menggunakan **5–8 alat** untuk satu video: LLM untuk script, TTS untuk suara, generator gambar/video untuk visual, editor untuk potong-tempel, dan marketplace untuk affiliate. Riset komunitas menemukan hambatan utamanya bukan kualitas AI, melainkan **fragmentasi** dan **biaya tidak transparan** `[R31]`, ditambah risiko baru: aturan platform yang mematikan komisi bila video berlabel AI `[R46]`.
+
+**Video Studio Desktop** menyatukan alur menjadi satu aplikasi lokal (Tauri): tambah provider & model → pilih model per task → pilih kategori → pilih asset → pilih template → review script → render → cek kepatuhan per platform → ekspor. Semua memakai **API key pengguna (BYOK)**, data di mesin pengguna, dan harga provider ditampilkan apa adanya.
+
+## 2. Persona
+
+| ID | Persona | Kebutuhan utama | Batasan |
+|---|---|---|---|
+| P1 | **Kreator Short solo** (TikTok/Reels/Shorts) | cepat, template, caption otomatis | non-teknis, budget sensitif |
+| P2 | **YouTuber long-form faceless** | script panjang, konsistensi visual, narasi | butuh kontrol kualitas, regenerasi per scene |
+| P3 | **Afiliator Shopee** | import produk, demo produk nyata, patuh aturan Shopee | **tidak boleh** video AI penuh di Shopee Video |
+| P4 | **Agency multi-brand** ("Multy") | banyak klien, brand kit, varian platform, laporan biaya | butuh jejak audit & batas biaya |
+| P5 | **Hacker/power user** | MCP, scene kode, Three.js/Blender | menuntut kontrol penuh, tanpa vendor lock |
+
+## 3. Tujuan terukur
+
+| ID | Tujuan | Metrik | Target |
+|---|---|---|---|
+| G1 | Satu alur, satu app | waktu dari ide → MP4 30 detik | ≤ 12 menit (short, 6 shot, setelah provider terkonfigurasi) |
+| G2 | Biaya transparan | selisih estimasi vs aktual | median ≤ 15% |
+| G3 | Kualitas script terkendali | proyek ter-render dengan script `approved` | 100% |
+| G4 | Kepatuhan | video dengan temuan `error` yang lolos ke render | 0 |
+| G5 | Lokal & privat | panggilan ke server kami | 0 |
+| G6 | Regenerasi murah | biaya regenerasi 1 shot dibanding full render | ≤ 1/N shot |
+| G7 | Keandalan | render gagal yang tidak dapat di-resume | 0 |
+
+## 4. Ruang lingkup
+
+**Termasuk v1.0**
+- Registry provider & model (built-in + custom OpenAI-compatible), mapping model per task, uji koneksi.
+- Kategori: **Short**, **Long**, **Shopee Affiliate**.
+- Asset: upload, stok (Pexels/Pixabay via key), hasil AI, scene Three.js, render Blender.
+- Template video berparameter (HTML/React compositions).
+- Generator & editor script termasuk shot list, prompt visual, VO, hook/CTA.
+- **Review gate** + versi script.
+- Render deterministik per shot, queue, resume, estimasi & ledger biaya.
+- **Compliance Checker** (Shopee ID, YouTube, Instagram, Facebook, TikTok) + checklist posting.
+- Wizard & Kanban.
+- Workspace multi-brand, varian delivery per platform.
+- Klien MCP (Blender, three.js) + MCP server eksposur.
+
+**Tidak termasuk v1.0**
+- Upload/auto-post ke platform (termasuk Shopee Video) — v1.2, menunggu API resmi.
+- Timeline NLE presisi tinggi (trim/keyframe manual lanjutan) — v1.1 minimal (trim, swap, caption).
+- Render cloud/farm, kolaborasi real-time, akun tim server-side.
+- Model lokal berat (video diffusion lokal) — v2 (butuh GPU).
+- Pembelian kredit/langganan — selamanya tidak (ADR-003).
+
+## 5. Peran
+
+| Peran | Deskripsi | Data scope |
+|---|---|---|
+| **Owner** | pemilik instalasi | semua workspace |
+| **Editor** (v1.1, opsional multi-user lokal) | membuat/mengedit proyek | workspace yang di-assign |
+| **Viewer** | melihat & memberi komentar | hanya proyek yang dibagikan |
+
+v1.0: instalasi single-user (Owner). Multi-user lokal ditunda ke v1.1 (RBAC.md).
+
+## 6. Aturan inti
+
+### 6.1 Provider & model
+- Provider = `{id, kind, base_url, auth_ref, capabilities[]}`. `kind` ∈ `openai_compatible | anthropic | google | fal | replicate | openrouter | elevenlabs | minimax | local_openai`.
+- Model = `{id, provider_id, display_name, task_capabilities[], pricing, limits}`.
+- `task_capabilities` ∈ `script | research | image | video | tts | music | subtitle | vision | scene3d`.
+- **Model aktif per task** disimpan per workspace (default) dan bisa ditimpa per proyek.
+
+### 6.2 Kategori video (ADR-010)
+
+| Kategori | Rasio | Durasi target | Jumlah shot | Struktur | Template | Compliance profile |
+|---|---|---|---|---|---|---|
+| Short | 9:16 | 15–60 s | 4–10 | hook (0–3 s) → body → CTA | vertical-fast, caption-bold, split-screen | `short_generic` |
+| Long | 16:9 | 3–15 menit | 20–80 (bab) | cold open → bab → recap → CTA | chaptered, documentary, explainer | `long_generic` |
+| Shopee Affiliate | 9:16 **dan** 1:1 | 15–60 s (Shopee Video) | 3–8 | hook → masalah → demo produk → manfaat → CTA | shopee-demo, unboxing, before-after | **`shopee_id`** |
+
+### 6.3 Tingkat AI (konsep kunci)
+
+| Level | Definisi | Contoh | Label AI platform | Komisi Shopee |
+|---|---|---|---|---|
+| **L0** | AI hanya membantu pra-produksi (riset, script, caption, editing) — frame akhir berbasis footage asli | footage produk diambil kamera, VO AI, caption AI | tidak perlu (platform) | **aman** |
+| **L1** | AI menghasilkan elemen non-realistis/grafis (grafik, teks, transisi, background abstrak) | motion graphic penjelas | tergantung platform | **aman** jika tidak dianggap "konten dihasilkan AI" |
+| **L2** | AI menghasilkan media realistis (orang/adegan/produk sintetis, I2V dari foto produk) | presenter AI, demo produk hasil AI | **wajib** | **komisi Shopee dimatikan** `[R46]` |
+
+Aturan sistem:
+- **R-6.3a** Proyek dengan target Shopee Video: `ai_level` maksimum **L1** dan `must_use_real_product_footage = true`; L2 memicu `error` (FR-08.3).
+- **R-6.3b** `ai_level` dihitung dari komposisi shot (`shot_kind` + `source_kind`), bukan dipilih bebas; pengguna dapat melihat rincian per shot.
+
+### 6.4 Review script (ADR-008)
+- `script.status` ∈ `draft | generated | edited | approved | rejected`.
+- Render tidak bisa dimulai jika status ≠ `approved`.
+- Approval menyimpan `approved_hash = sha256(canonical_script)`, `approved_at`, `model_id`, `prompt_version`.
+- Perubahan apa pun yang mengubah hash → status kembali `edited`.
+
+### 6.5 Keputusan tentang asset
+- Asset content-addressed (`sha256`), dengan `license`, `source`, `platform_clearance[]`, `ai_level`, `has_watermark`.
+- Asset yang `has_watermark = true` atau `ai_level = 2` tidak boleh dipakai pada proyek bertarget Shopee (R-8.4).
+
+### 6.6 Render
+- Unit kerja: `render_job` per proyek, terbagi `render_unit` per shot.
+- Resumable, retry eksponensial (maks 5, jitter), rate limit per provider.
+- Output: `shot_N.mp4` (atau PNG-seq) → concat → audio mix → subtitle burn (opsional) → `final.mp4`.
+
+## 7. Alur pengguna
+
+### 7.1 Wizard (P1/P3, proyek baru)
+1. **Pilih workspace** (brand) → 2. **Kategori** → 3. **Target platform** (multi) → 4. **Brief** (topik/produk) → 5. **Pilih model per task** (dengan estimasi biaya) → 6. **Asset** → 7. **Template** → 8. **Script** (generate → edit → **approve**) → 9. **Preflight kepatuhan** → 10. **Render** → 11. **Ekspor & checklist posting**.
+
+### 7.2 Kanban (P2/P4)
+Kolom: `Ide · Script · Asset · Template · Review · Render · Selesai`. Drag-and-drop mengubah `pipeline_stage` dengan validasi identik dengan wizard.
+
+### 7.3 Shopee Affiliate (P3) — alur khusus
+1. Import produk (manual: nama, harga, kategori, gambar/foto yang pengguna miliki; URL opsional untuk referensi).
+2. Pilih template `shopee-demo`.
+3. Rekam/upload **footage produk asli** (wajib ≥ 3 shot: produk, penggunaan, manfaat).
+4. AI menulis hook/body/CTA + paragraf manfaat **dari fakta listing** (tanpa menambah klaim).
+5. Approve script (klaim diverifikasi).
+6. Preflight: cek AI level ≤ L1, tidak ada watermark, ada produk + demo, tidak ada still/GIF, durasi 15–60 s.
+7. Render 9:16 dan/atau 1:1, caption + `#BuatanAI` bila ada elemen AI.
+8. Checklist posting: toggle Konten Dihasilkan AI di Shopee Video (bila perlu), toggle komersial + musik CML di TikTok, Paid partnership di IG, deklarasi di YouTube.
+
+## 8. Kebutuhan fungsional
+
+Format: `ID | Kebutuhan | Kriteria penerimaan (terukur)`.
+
+### FR-01 Onboarding & Workspace
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-01.1 | Buat workspace (brand) dengan nama, logo, warna, font, voice default | Workspace tersimpan; brand kit dipakai otomatis oleh template |
+| FR-01.2 | Wizard onboarding pertama kali: tambah ≥1 provider LLM dan ≥1 provider TTS | Tidak bisa lanjut tanpa minimal LLM; status "Siap" tampil setelah uji koneksi sukses |
+| FR-01.3 | Import/ekspor konfigurasi workspace (tanpa key) | Ekspor JSON valid; impor meminta key kembali; tidak ada key di file |
+| FR-01.4 | Batas biaya per workspace (bulanan & per proyek) | Job ditolak dengan pesan jelas jika estimasi melewati batas |
+
+### FR-02 Provider & Model
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-02.1 | Tambah provider (built-in: OpenAI, Anthropic, Google, fal, Replicate, OpenRouter, ElevenLabs, MiniMax; custom OpenAI-compatible) | Form memvalidasi base URL; key disimpan di OS keychain; uji koneksi mengembalikan status & latensi |
+| FR-02.2 | Katalog model per provider dari manifest JSON | Model tampil dengan kapabilitas & harga; harga bisa diperbarui tanpa rilis app |
+| FR-02.3 | Tambah model custom (id, kapabilitas, pricing unit) | Model custom bisa dipilih di mapping task |
+| FR-02.4 | Uji model: 1 call minimal (mis. "ping") dengan estimasi biaya | Hasil sukses/gagal + biaya tercatat di ledger |
+| FR-02.5 | Nonaktifkan/hapus provider | Job berjalan yang memakai provider itu ditandai terblokir, tidak crash |
+
+### FR-03 Model per Task
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-03.1 | Mapping `task → model` di level workspace | Tersimpan per task: script, research, image, video, tts, music, subtitle, scene3d |
+| FR-03.2 | Override per proyek | Override tersimpan di proyek; nilai workspace tidak berubah |
+| FR-03.3 | Validasi kapabilitas | Model tanpa `tts` tidak bisa dipilih untuk task tts (dropdown menolak) |
+| FR-03.4 | Mode "Pilih termurah per task" (opt-in) | Bila aktif, sistem memilih model dengan harga terendah **yang kapabel**; pilihan akhir terlihat sebelum eksekusi |
+| FR-03.5 | Estimasi biaya pra-eksekusi | Panel menampilkan total & rincian per task/shot; konfirmasi wajib |
+| FR-03.6 | Fallback model | Bila provider gagal (5xx/timeout) setelah retry, sistem menawarkan model fallback yang dikonfigurasi; tidak pernah diam-diam mengganti model |
+| FR-03.7 | Rate limit & retry | Retry eksponensial maks 5; queue per provider; permintaan yang ditolak 429 dijadwalkan ulang, bukan dibuang |
+
+### FR-04 Kategori & Asset
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-04.1 | Pilih kategori (Short/Long/Shopee Affiliate) | Rasio, durasi target, template, dan profil kepatuhan otomatis terkunci |
+| FR-04.2 | Asset library per workspace: filter jenis, sumber, lisensi, level AI, watermark | Filter & pencarian menghasilkan subset yang benar |
+| FR-04.3 | Import produk Shopee (manual) | Produk punya nama, harga, kategori, deskripsi; dipakai generator script |
+| FR-04.4 | Cari stok (Pexels/Pixabay) dengan key pengguna | Hasil tampil dengan lisensi; pencarian gagal menampilkan error yang jelas |
+| FR-04.5 | Asset animasi: scene Three.js dan render Blender | Scene/prerender diimpor sebagai asset `three_scene`/`blender_render`; metadata menyimpan sumber & parameter |
+| FR-04.6 | Upload media lokal | Hash dihitung; duplikat terdeteksi; probe menyimpan resolusi, durasi, fps |
+
+### FR-05 Script
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-05.1 | Generate script dari brief + kategori + template | Script berisi hook, body per shot, CTA, prompt visual per shot, teks VO |
+| FR-05.2 | Editor script dengan struktur per shot | Edit teks VO & prompt visual; total durasi perkiraan diperbarui |
+| FR-05.3 | Versi script | Setiap generate/edit menyimpan versi; bisa dibandingkan & dikembalikan |
+| FR-05.4 | Approval gate | Tombol render nonaktif sampai status `approved`; approval menyimpan hash, waktu, model |
+| FR-05.5 | Pembatalan approval | Edit setelah approval mengembalikan status ke `edited` dan render dibatalkan |
+| FR-05.6 | Translatif: script multi-bahasa | Pilih bahasa output (minimal id, en); script menyimpan `language` |
+
+### FR-06 Render
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-06.1 | Render per shot | Setiap shot menghasilkan artefak terpisah; bisa dirender ulang sendiri |
+| FR-06.2 | TTS per shot + alignment | Audio per shot dengan word-level timestamps; subtitle dibangkitkan dari alignment |
+| FR-06.3 | Subtitle word-level | File SRT + overlay burn-in; sekurangnya 95% kata punya timestamp |
+| FR-06.4 | Assembly | Concat shot + mix musik + ducking audio + burn subtitle → `final.mp4` dengan H.264 + AAC |
+| FR-06.5 | Queue & resume | Bila app ditutup, job melanjutkan dari unit terakhir; state tidak hilang |
+| FR-06.6 | Regenerasi parsial | Regenerasi satu shot tidak memanggil provider untuk shot lain (dibuktikan log & ledger) |
+| FR-06.7 | Progress & log | Progress per unit, log yang bisa dibuka & diekspor |
+| FR-06.8 | Batal & bersihkan | Pembatalan menghentikan proses, menandai unit, tidak meninggalkan file setengah jadi di library |
+
+### FR-07 Wizard & Kanban
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-07.1 | Wizard stepper | Langkah tidak bisa dilompati bila prasarat belum terpenuhi (pesan jelas) |
+| FR-07.2 | Kanban | Drag antar kolom memvalidasi guard; yang gagal kembali ke posisi semula dengan alasan |
+| FR-07.3 | Filter & pencarian papan | Filter per kategori/workspace/platform/status |
+| FR-07.4 | Duplikasi proyek | Duplikat mempertahankan struktur, membuang approval & artefak render |
+
+### FR-08 Compliance Checker
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-08.1 | Ruleset ber-versi per platform & negara | UI menampilkan `ruleset_version` dan tanggal berlaku; checker menolak ruleset usang (> 180 hari) dengan warning |
+| FR-08.2 | Cek multi-platform per variant | Checklist per platform: disclosure, label AI, musik, format, watermark, durasi |
+| FR-08.3 | Guardrail Shopee | Target Shopee + AI Level 2 → `error` yang memblokir render final; pesan menjelaskan komisi dimatikan `[R46]` |
+| FR-08.4 | Cek asset | Asset ber-watermark atau AI Level 2 pada proyek Shopee → `error` |
+| FR-08.5 | Cek wajib shot Shopee | Target Shopee tanpa shot produk/demo → `error` |
+| FR-08.6 | Cek Meta title card | Target IG/FB + title card di 3 detik pertama → `warning`/`error` sesuai ruleset |
+| FR-08.7 | Cek musik commercial | Target TikTok + musik bukan CML/lisensi komersial ditandai → `error` |
+| FR-08.8 | Checklist posting manual | Menghasilkan daftar toggle/label per platform yang bisa dicentang & disimpan sebagai bukti |
+| FR-08.9 | Disclaimer | Setiap temuan menyertakan sumber URL & tanggal; app menyatakan bukan nasihat hukum |
+
+### FR-09 Biaya
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-09.1 | Estimasi pra-render | Total + rincian; wajib konfirmasi |
+| FR-09.2 | Snapshot harga | Record job menyimpan harga & unit saat eksekusi; perubahan harga tidak mengubah job lama |
+| FR-09.3 | Ledger biaya | Semua panggilan tercatat (model, unit, qty, biaya, waktu, status) |
+| FR-09.4 | Dashboard biaya | Aggregasi per workspace/proyek/provider/model/bulan |
+| FR-09.5 | Ekspor CSV | CSV bisa diimpor ke spreadsheet tanpa pembersihan |
+
+### FR-10 Animasi (Blender & Three.js)
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-10.1 | Deteksi Blender & addon MCP | Status terdeteksi/tidak; panduan instalasi tampil bila tidak ada |
+| FR-10.2 | Jalankan tool MCP Blender | Perintah `scene.*` berjalan; operasi destruktif butuh konfirmasi |
+| FR-10.3 | Editor scene Three.js | Scene dapat dibuat dari template, diubah parameter, dipratinjau, dan dirender |
+| FR-10.4 | Render animasi ke asset | Output masuk asset library dengan `source_kind` benar |
+| FR-10.5 | Ekspos MCP server | Agent eksternal bisa memanggil `project.*`, `asset.*`, `render.*` dengan izin |
+
+### FR-11 Ekspor & Variant
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-11.1 | Varian per platform dari satu proyek | Varian 9:16, 16:9, 1:1 dari timeline sama; caption & disclosure per varian |
+| FR-11.2 | Clean export tanpa watermark | Output tidak mengandung watermark aplikasi; dapat diverifikasi pada frame sampel |
+| FR-11.3 | Metadata sidecar | Setiap ekspor punya JSON: platform, disclosure yang diperlukan, sumber asset |
+| FR-11.4 | Presets platform | Preset bitrate/resolusi/fps sesuai platform; preset custom |
+
+## 9. Non-fungsional
+
+| ID | Area | Target |
+|---|---|---|
+| NFR-01 | Kinerja | UI responsif (< 100 ms) saat render berjalan; render berjalan di proses terpisah |
+| NFR-02 | Startup | Cold start ≤ 4 s di SSD kelas menengah |
+| NFR-03 | Memori | ≤ 1.5 GB idle; streaming frame, tidak memuat seluruh video ke RAM |
+| NFR-04 | Keandalan | Job resumable; tidak ada kehilangan data proyek saat crash (WAL SQLite) |
+| NFR-05 | Cross-platform | Windows 10/11, macOS 13+, Ubuntu 22.04+ (x86_64 & arm64) |
+| NFR-06 | Keamanan | Key hanya di OS keychain; tidak ada key di log/telemetri; CSP ketat |
+| NFR-07 | Privasi | 0 request ke server kami; telemetri opt-in dan anonim |
+| NFR-08 | Lisensi | FFmpeg LGPL-only; installer menyertakan notis pihak ketiga |
+| NFR-09 | Aksesibilitas | Kontras WCAG AA; navigasi keyboard untuk wizard & kanban |
+| NFR-10 | Ukuran installer | ≤ 120 MB (tanpa Blender/encoder GPU tambahan) |
+
+## 10. Aturan kepatuhan yang **memblokir** (ringkas)
+
+| ID | Aturan | Aksi sistem |
+|---|---|---|
+| C-01 | Shopee: label AI → komisi dimatikan | Blokir AI Level 2 untuk target Shopee Video |
+| C-02 | Shopee: video wajib menampilkan produk fisik + penggunaan & manfaat | Blokir tanpa shot demo |
+| C-03 | Shopee/TikTok: tanpa watermark pihak ketiga | Blokir asset ber-watermark |
+| C-04 | Shopee: still/GIF tidak valid | Blokir timeline tanpa konten dinamis ≥ 3 s |
+| C-05 | TikTok: musik komersial wajib CML | Blokir musik tak berlisensi komersial |
+| C-06 | Meta: title card di 3 detik pertama | Peringatkan kuat / blokir sesuai profil |
+| C-07 | Semua: pengungkapan affiliate | Template wajib menyertakan disclosure; render tidak final tanpa itu |
+
+Detail lengkap & sumber: [COMPLIANCE.md](COMPLIANCE.md) dan RESEARCH §7.
+
+## 11. Permukaan API (internal & MCP)
+
+IPC Tauri (JSON-RPC di atas commands) + MCP server. Bentuk lengkap: [API.md](API.md).
+
+```
+provider.list/create/update/test
+model.catalog/sync
+taskmap.get/set
+project.create/list/get/update
+script.generate/update/approve
+asset.import/search/probe
+template.list/apply
+render.estimate/start/cancel/resume/status
+compliance.check/variant
+cost.ledger/dashboard/export
+mcp.scene.run/asset.render
+```
+
+## 12. Risiko
+
+| ID | Risiko | Dampak | Mitigasi |
+|---|---|---|---|
+| R-01 | Harga provider cepat berubah | Estimasi meleset | Snapshot + refresh katalog + label `estimate_confidence` |
+| R-02 | Perubahan ToS platform | Fitur kepatuhan usang | Ruleset ber-versi + cek umur > 180 hari + changelog |
+| R-03 | WebGL berbeda antar WebView | Render tidak identik | Matriks uji per WebView; software fallback |
+| R-04 | Blender tidak terinstal | Fitur 3D tidak jalan | Deteksi + panduan; fitur opsional |
+| R-05 | Pengguna mengabaikan warning komisi Shopee | Kerugian finansial | Guardrail `error` (blokir) bukan warning |
+| R-06 | Render 3D/video panjang | Pengalaman buruk | Queue, progress, resume, estimasi waktu |
+| R-07 | Deteksi AI platform salah menandai video nyata | Komisi/penalti | Panduan banding + `proof.png` (metadata produksi) |
+| R-08 | Kebocoran key | Kritis | Keychain, redaksi log, tidak ada ekspor key |
+
+## 13. Definisi selesai (v1.0)
+
+1. Semua FR-01..FR-11 berstatus *done* dengan bukti uji (bukan sekadar kode).
+2. Alur P1 dan P3 dapat diselesaikan end-to-end pada tiga OS dengan provider sungguhan.
+3. Compliance Checker memblokir dua skenario uji: Shopee + L2, dan Shopee tanpa shot demo.
+4. Estimasi biaya vs aktual tercatat untuk 20 render uji; selisih median ≤ 15%.
+5. Render dihentikan paksa lalu dilanjutkan tanpa kehilangan unit.
+6. Audit lisensi: `ffmpeg -version` LGPL, notis pihak ketiga lengkap.
+7. Dokumentasi turunan sinkron (tanpa nilai enum yang basi).
