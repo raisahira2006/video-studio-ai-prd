@@ -13,9 +13,45 @@ Komponen dikerjakan & dicommit terpisah:
 | (pra) NFC penuh untuk hash approval | **DONE** (`1b2f152`) |
 | **S5-A** model antrean & mesin status persisten | **DONE** (commit terpisah) |
 | **S5-B** eksekusi & penjadwalan | **DONE** |
-| S5-C retry & backoff | belum |
+| **S5-C** retry & backoff | **DONE** |
 | S5-D resume & pemulihan setelah interupsi | sebagian (pemulihan DB di S5-A) |
 | S5-E assembly (mix AAC, ASS, concat) | belum |
+
+## S5-C — Retry & backoff
+
+| Berkas | Isi |
+|---|---|
+| `crates/media-core/src/retry.rs` | `backoff_base`/`backoff` (`min(60, 2^attempts)+jitter(0..500ms)`), `decide(ProviderError) → RetryDecision`, `apply` ke DB, `attempts_of`, `pending_retries`, `Jitter` (TimeJitter/FixedJitter) |
+| `crates/media-core/src/render_queue.rs` | `RetryExecutor`/`FallibleExecutor`, `run_job_with_retry` — retry disambungkan ke scheduler; `sleep` dan jitter diinjeksi agar uji deterministik |
+
+### Aturan yang diterapkan
+
+| Kesalahan | Keputusan | attempts |
+|---|---|---|
+| 5xx/timeout (`Retryable`) | retry, delay `min(60s, 2^attempts)+jitter` | +1 |
+| 429 (`RateLimited`) | retry setelah `Retry-After` (dipotong 60s) | **tetap** |
+| 401/403 (`AuthFailed`) | berhenti, job `failed`, pesan "perbaiki kunci" | tetap |
+| 400/invalid, fatal | berhenti tanpa retry | tetap |
+| attempts ≥ 5 | `GiveUp` → job `failed` + `error_message` | — |
+
+### Bukti (dijalankan)
+
+`cargo test --test retry_s5c` → **18/18 lulus**: kurva backoff 1/2/4/8/16/32/60
+detik tanpa overflow pada attempts besar, jitter ≤500ms dan dipotong bila
+berlebih, klasifikasi 4 jenis kesalahan, 5xx selama-lamanya → berhenti di
+percobaan ke-6 dengan total 5 retry (delay 1/2/4/8/16 detik), 429 tidak
+menambah `attempts` dan menghormati `Retry-After`, urutan retry reproducible
+dua kali eksekusi, dan integrasi scheduler: gangguan sementara → job `completed`
+setelah retry; 401 tidak diulang; 429 pada unit kedua → `completed` dengan
+`SUM(attempts)=0`; kegagalan persisten → `failed` setelah 6 eksekusi.
+
+### Catatan desain
+
+- `attempts` disimpan di DB, bukan di memori: proses yang restart tidak bisa
+  "lupa" sudah gagal 5 kali.
+- `Retryable` dari satu unit tidak menggagalkan unit lain: sisa unit yang
+  belum jalan tetap dieksekusi pada putaran berikutnya (`failed → queued`).
+- Fallback model tidak otomatis (FR-03.6): di luar `RetryPolicy` di atas.
 
 ## S5-B — Eksekusi & penjadwalan
 

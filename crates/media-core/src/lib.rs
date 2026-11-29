@@ -19,6 +19,7 @@ pub mod provider_store;
 pub mod queue;
 pub mod render_queue;
 pub mod renderer;
+pub mod retry;
 pub mod script;
 
 pub use db::{DbError, DbStatus, MIGRATIONS, SCHEMA_BASELINE_VERSION};

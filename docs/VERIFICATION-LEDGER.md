@@ -87,7 +87,7 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | NFC penuh untuk hash approval | `nfc_s5` 7/7 | VERIFIED (linux) |
 | S5-A model antrean & state machine | `queue_s5a` 15/15 | VERIFIED (linux) |
 | S5-B eksekusi/penjadwalan | `render_queue_s5b` 14/14 | VERIFIED (linux) |
-| S5-C retry/backoff | belum dikerjakan | NOT VERIFIED |
+| S5-C retry/backoff | `retry_s5c` 18/18 | VERIFIED (linux) |
 | S5-D resume setelah kill -9 | pemulihan DB diuji; uji proses anak belum | **PARTIAL** |
 | S5-E assembly (mix AAC, ASS burn, concat) | belum dikerjakan | NOT VERIFIED |
 | Windows / macOS / CI | tidak dijalankan | **NOT VERIFIED** |

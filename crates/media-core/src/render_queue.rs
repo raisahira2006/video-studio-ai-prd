@@ -297,3 +297,93 @@ pub fn assert_single_running_per_project(conn: &Connection, job_id: &str) -> Res
 fn _unit_state_probe(conn: &Connection, id: &str) -> Result<UnitState, RunError> {
     Ok(queue::unit_state(conn, id)?)
 }
+
+// ---------------------------------------------------------------- retry glue
+
+use crate::provider::ProviderError;
+use crate::retry::{self, RetryDecision, RetryError};
+use std::time::Duration;
+
+#[derive(Debug, thiserror::Error)]
+pub enum RetryingError<E> {
+    #[error(transparent)]
+    Run(E),
+    #[error(transparent)]
+    Retry(#[from] RetryError),
+}
+
+impl<E> From<QueueError> for RetryingError<E> {
+    fn from(e: QueueError) -> Self {
+        RetryingError::Retry(RetryError::Sqlite(e.to_string()))
+    }
+}
+
+impl From<RunError> for RetryingError<RunError> {
+    fn from(e: RunError) -> Self {
+        RetryingError::Run(e)
+    }
+}
+
+/// Membungkus `UnitExecutor` dengan kebijakan retry (S5-C).
+///
+/// `run_job` mengubah `Retryable`/`Fatal` menjadi unit `failed`; pembungkus ini
+/// memeriksa hasilnya lewat `last_error()` dan menjadwalkan ulang bila sesuai
+/// kebijakan. Ini menjaga pembagian tugas: scheduler tahu *state*, retry tahu
+/// *waktu*.
+pub struct RetryExecutor<'a, E: UnitExecutor> {
+    pub inner: &'a mut E,
+    pub decisions: Vec<RetryDecision>,
+}
+
+pub trait FallibleExecutor: UnitExecutor {
+    /// Kesalahan provider dari unit terakhir (bila ada). `None` = sukses.
+    fn last_error(&self) -> Option<ProviderError>;
+}
+
+/// Jalankan job dengan retry yang dinormalkan ke `UnitOutcome`. `sleep` dapat
+/// diinjeksi sehingga uji tidak benar-benar menunggu.
+pub fn run_job_with_retry<E: FallibleExecutor>(
+    conn: &mut Connection,
+    job_id: &str,
+    exec: &mut E,
+    control: &RunControl,
+    jitter: &dyn retry::Jitter,
+    sleeper: &mut dyn FnMut(Duration),
+) -> Result<JobState, RetryingError<RunError>> {
+    // Batasi iterasi agar kesalahan logika tidak menjadi loop tak terbatas:
+    // tiap putaran menyelesaikan minimal satu unit atau menandai gagal.
+    for _ in 0..10_000 {
+        let state = run_job(conn, job_id, exec, control)?;
+        // Cari unit failed yang masih boleh diulang.
+        let mut requeued = false;
+        let failed: Vec<String> = {
+            let mut st = conn
+                .prepare("SELECT id FROM render_unit WHERE job_id=?1 AND state='failed'")
+                .map_err(|e| RetryingError::Retry(RetryError::Sqlite(e.to_string())))?;
+            let rows = st
+                .query_map([job_id], |r| r.get::<_, String>(0))
+                .map_err(|e| RetryingError::Retry(RetryError::Sqlite(e.to_string())))?;
+            rows.filter_map(|r| r.ok()).collect()
+        };
+        for unit_id in failed {
+            let attempts = retry::attempts_of(conn, &unit_id)?.attempts;
+            let err = exec.last_error().unwrap_or(ProviderError::Retryable);
+            let d = retry::decide(&err, attempts, jitter);
+            if let Some(delay) = retry::apply(conn, &unit_id, &d, "retry")? {
+                sleeper(delay);
+                requeued = true;
+            }
+        }
+        if !requeued {
+            return Ok(state);
+        }
+        // Job kembali `running` untuk putaran berikutnya (tabel §2.3:
+        // failed → queued → running adalah restart manual; di sini retry
+        // diizinkan karena unit sudah dijadwalkan ulang secara eksplisit).
+        let cur = queue::job_state(conn, job_id)?;
+        if cur == JobState::Failed {
+            queue::transition_job(conn, job_id, JobState::Queued)?;
+        }
+    }
+    Ok(queue::job_state(conn, job_id)?)
+}
