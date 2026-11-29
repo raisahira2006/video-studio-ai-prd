@@ -117,6 +117,20 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | UI React wizard/kanban/editor | belum dibangun (butuh keputusan lingkup) | NOT VERIFIED |
 | Uji pilot 5 pengguna (G-1.1) | tidak dapat dijalankan tanpa manusia | NOT VERIFIED |
 
+### S8 — asset & template
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| Impor content-addressed (`assets/<2>/<sha>.<ext>`), nama file input tidak memengaruhi tujuan | `assets_s8` 15/15 | VERIFIED (linux) |
+| Dedupe idempoten lintas nama file; konten beda nama sama → dua asset | idem | VERIFIED |
+| Penolakan path absolut / `..` / drive letter Windows / UNC | idem | VERIFIED |
+| Verifikasi file terhadap hash (tamper terdeteksi) | idem | VERIFIED |
+| Filter library (kind, source, watermark, ai_level, search, limit) | idem | VERIFIED |
+| Slot template + `E_CATEGORY_BLOCKED` | idem | VERIFIED |
+| Variasi rasio EXP-01 (dimensi 9:16/1:1/16:9/4:5) | idem | VERIFIED |
+| EXP-02/03/04 (render 3 rasio nyata, sidecar disclosure, preset bitrate) | belum — butuh pipeline ekspor | NOT VERIFIED |
+| Deteksi watermark otomatis (OCR) | tidak diimplementasikan (dokumen menyebut opsional) | DEFERRED |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash
