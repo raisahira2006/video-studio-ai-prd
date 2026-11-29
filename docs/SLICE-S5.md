@@ -14,8 +14,38 @@ Komponen dikerjakan & dicommit terpisah:
 | **S5-A** model antrean & mesin status persisten | **DONE** (commit terpisah) |
 | **S5-B** eksekusi & penjadwalan | **DONE** |
 | **S5-C** retry & backoff | **DONE** |
-| S5-D resume & pemulihan setelah interupsi | sebagian (pemulihan DB di S5-A) |
+| **S5-D** resume & pemulihan setelah interupsi | **DONE** |
 | S5-E assembly (mix AAC, ASS, concat) | belum |
+
+## S5-D — Resume & pemulihan setelah interupsi
+
+| Berkas | Isi |
+|---|---|
+| `crates/media-core/tests/resume_s5d.rs` | Uji pemulihan dengan **proses anak nyata** yang di-`SIGKILL` di tengah unit (uji menjalankan dirinya sendiri dalam mode anak lewat `VS_S5D_CHILD_DB`), plus skenario lanjutan & interupsi berulang |
+
+### Bukti (dijalankan)
+
+`cargo test --test resume_s5d -- --test-threads=1` → **3/3 lulus**:
+
+1. `kill_9_mid_unit_then_recover_preserves_completed_units` — anak dibunuh
+   `SIGKILL` tepat saat unit `running`; setelah itu DB masih lolos
+   `integrity_check`, tepat 1 unit tertinggal `running`, total unit tetap 3,
+   `recover_after_crash` memberi (1 job paused, 1 unit requeued, 0 running),
+   unit `done` tidak berubah, dan pelanjutan menyelesaikan sisa unit sesuai
+   `order_index` sampai `completed` dengan 3 baris (tanpa duplikasi).
+2. `completed_units_survive_crash_and_are_not_rerun` — unit `done` + `output_asset_id`
+   utuh setelah crash; hanya `s1`,`s2` yang dijalankan ulang.
+3. `repeated_interruptions_converge_without_duplication` — tiga putaran
+   kill → recovery → lanjut; jumlah unit tetap 3, `done` monoton tidak pernah
+   berkurang, hasil akhir identik dengan eksekusi tanpa interupsi.
+
+### Catatan
+
+- State saat `SIGKILL` bergantung pada titik sinyal tiba (unit sebelumnya bisa
+  sudah commit `done`). Uji karena itu menegaskan invariant, bukan angka tetap:
+  tepat satu unit `running` tertinggal, total unit utuh, `done` monoton.
+- Artefak lama tidak dihapus saat pemulihan; pembersihan file parsial milik
+  pipeline assembly (S5-E).
 
 ## S5-C — Retry & backoff
 
