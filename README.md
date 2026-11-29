@@ -95,6 +95,10 @@ Hasil terakhir (SQLite 3.53.1, 2026-11-29):
 Setiap skrip pernah diuji dengan **kontrol negatif** (merusak data dengan sengaja)
 dan memang gagal — bukan uji yang selalu hijau.
 
+CI GitHub Actions (matrix Ubuntu/Windows/macOS) siap di `docs/ci/verify.yml`;
+aktifkan dengan menyalinnya ke `.github/workflows/verify.yml` (lihat header file —
+token push saat ini belum punya scope `workflow`).
+
 Yang **belum** diverifikasi: build Tauri, render nyata dengan provider, paritas
 SQLite di dalam aplikasi, dan semua spike di `docs/RESEARCH.md` §9. Lihat
 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) §1 untuk slice yang menutupnya.

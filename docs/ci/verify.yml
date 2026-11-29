@@ -1,4 +1,17 @@
-name: verify
+# Workflow GitHub Actions untuk repo ini.
+#
+# Lokasi aslinya `.github/workflows/verify.yml`. Dipindahkan ke sini karena token
+# push yang dipakai belum punya scope `workflow` (GitHub menolak menulis file di
+# `.github/workflows/` tanpa scope itu).
+#
+# Mengaktifkannya (salah satu):
+#   a) `gh auth refresh -h github.com -s workflow` lalu:
+#      mkdir -p .github/workflows && git mv docs/ci/verify.yml .github/workflows/verify.yml
+#   b) Tambahkan file yang sama lewat UI GitHub (Add file -> Create new file),
+#      path: .github/workflows/verify.yml
+#
+# Tanpa CI, semua gerbang tetap bisa dijalankan lokal: `bash scripts/verify.sh`.
+
 
 on:
   push:
