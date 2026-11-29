@@ -49,6 +49,7 @@ Pembuat konten menggunakan **5–8 alat** untuk satu video: LLM untuk script, TT
 - Wizard & Kanban.
 - Workspace multi-brand, varian delivery per platform.
 - Klien MCP (Blender, three.js) + MCP server eksposur.
+- **Library reusable**: resep flow produksi & script siap pakai (simpan, pakai ulang, edit, hapus).
 
 **Tidak termasuk v1.0**
 - Upload/auto-post ke platform (termasuk Shopee Video) — v1.2, menunggu API resmi.
@@ -231,6 +232,26 @@ Format: `ID | Kebutuhan | Kriteria penerimaan (terukur)`.
 | FR-10.4 | Render animasi ke asset | Output masuk asset library dengan `source_kind` benar |
 | FR-10.5 | Ekspos MCP server | Agent eksternal bisa memanggil `project.*`, `asset.*`, `render.*` dengan izin |
 
+### FR-12 Library Reusable (resep flow & script)
+
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-12.1 | Simpan proyek sebagai **resep flow**: urutan langkah, skill per langkah, model per task, template, parameter skill | Resep tersimpan tanpa media & tanpa key; bisa dipakai pada proyek baru |
+| FR-12.2 | Simpan script (approved atau draft) ke **library script** | Tersimpan dengan nama, kategori, bahasa, jumlah kata, durasi estimasi, tags |
+| FR-12.3 | Pakai ulang resep saat proyek baru | Proyek baru mengisi langkah, model mapping, template & parameter dalam sekali aksi; stage dimulai di `idea` |
+| FR-12.4 | Pakai ulang script ke proyek | Script disalin sebagai **versi baru** (`status=edited`), tidak menempel ke library → perubahan proyek tidak mengubah library |
+| FR-12.5 | Edit item library | Rename, ubah isi script, ubah langkah resep; setiap simpan menaikkan `version` dan menyimpan riwayat |
+| FR-12.6 | Hapus item library | Hapus script library ikut menghapus riwayat versinya (cascade); proyek yang pernah memakainya **tidak** terhapus, hanya kehilangan tautan |
+| FR-12.7 | Arsip vs hapus | Arsip menyembunyikan dari pemilih tanpa menghapus; hapus = `deleted_at` (soft) lalu purge permanen via aksi eksplisit |
+| FR-12.8 | Pencarian & filter library | Filter per kategori, bahasa, tag, status; pencarian nama/isi |
+| FR-12.9 | Penghitung pemakaian | `use_count` & `last_used_at` diperbarui tiap pakai ulang |
+| FR-12.10 | Nama unik per workspace | Menyimpan nama ganda menampilkan konflik dan menawarkan nama alternatif |
+
+**Aturan:**
+- Resep **tidak menyimpan** key, media, atau hasil render — hanya konfigurasi. Media tetap di asset library.
+- Script library menyimpan `content_json` (sumber kebenaran); `content_md` hanya tampilan.
+- Script yang dipakai ulang **wajib melalui approval lagi** (hash berbeda) — library tidak mewarisi approval.
+
 ### FR-11 Ekspor & Variant
 | ID | Kebutuhan | Kriteria penerimaan |
 |---|---|---|
@@ -308,3 +329,4 @@ mcp.scene.run/asset.render
 5. Render dihentikan paksa lalu dilanjutkan tanpa kehilangan unit.
 6. Audit lisensi: `ffmpeg -version` LGPL, notis pihak ketiga lengkap.
 7. Dokumentasi turunan sinkron (tanpa nilai enum yang basi).
+8. Library: resep dapat dipakai pada proyek baru (model + template + langkah terisi); script library dapat disalin, diedit, dihapus, dan riwayat versinya ikut terhapus saat item dihapus.

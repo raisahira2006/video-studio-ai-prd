@@ -22,6 +22,7 @@ Setiap layar memuat: tujuan, elemen, validasi, state (loading/empty/error), dan 
 | S-13 | Export & Post Checklist | FR-11, FR-08.8 |
 | S-14 | Cost Dashboard | FR-09 |
 | S-15 | 3D / Animation Panel | FR-10 |
+| S-16 | Library (resep & script) | FR-12 |
 
 ---
 
@@ -99,6 +100,24 @@ Setiap layar memuat: tujuan, elemen, validasi, state (loading/empty/error), dan 
 - **Elemen:** daftar scene, editor kode/parameter, pratinjau, tombol render, status integrasi Blender MCP.
 - **Error:** `E_BLENDER_MISSING`, `E_MCP_UNAVAILABLE`, `E_SCENE_SYNTAX`.
 
+## S-16 Library (resep flow & script)
+
+- **Tujuan:** menyimpan produksi yang sudah berhasil agar bisa dipakai ulang, diedit, atau dihapus.
+- **Tab:** `Resep flow` · `Script`.
+- **Elemen resep:** kartu (nama, kategori, jumlah langkah, model yang dipetakan, `use_count`, terakhir dipakai), tombol **Pakai**, **Edit**, **Duplikat**, **Arsipkan**, **Hapus**.
+- **Elemen script:** daftar (nama, kategori, bahasa, durasi estimasi, jumlah kata, tag, level AI, sumber proyek), tombol **Pakai di proyek**, **Edit**, **Lihat versi**, **Arsipkan**, **Hapus**.
+- **Alur simpan:** dari proyek → `Simpan ke library` → pilih jenis (resep/script) → isi nama + tag → konfirmasi (nama unik dicek).
+- **Validasi:**
+  - Nama wajib, unik per workspace → `E_LIB_NAME_DUP` dengan saran nama.
+  - Simpan resep dari proyek tanpa model per task lengkap → `E_LIB_INCOMPLETE` (tawarkan isi dari workspace).
+  - Pakai script ke proyek → hasil `status=edited`, banner "approval perlu diulang".
+- **Hapus:**
+  - Konfirmasi menyebut dampak: "N proyek pernah memakai item ini; proyek tidak dihapus."
+  - Arsip ≠ hapus (arsip menyembunyikan tanpa menghapus riwayat).
+  - Hapus script menghapus seluruh versi (`cascade`); hapus resep mengosongkan `project.recipe_id` pada proyek terkait.
+- **State:** empty ("Belum ada resep — simpan proyek pertama"), loading skeleton, error baca DB.
+- **Pencarian:** nama + isi script; filter kategori, bahasa, tag, status.
+
 ---
 
 ## Kode error terkumpul
@@ -117,3 +136,6 @@ Setiap layar memuat: tujuan, elemen, validasi, state (loading/empty/error), dan 
 | E_PROVIDER_FATAL | S-11 | Error tak bisa diulang | Tawarkan fallback |
 | E_RULESET_STALE | S-12 | Ruleset > 180 hari | Perbarui |
 | E_BLENDER_MISSING | S-15 | Blender tidak terdeteksi | Panduan instalasi |
+| E_LIB_NAME_DUP | S-16 | Nama library sudah dipakai di workspace | Tawarkan nama alternatif |
+| E_LIB_INCOMPLETE | S-16 | Resep tanpa model/template lengkap | Isi dari workspace atau pilih manual |
+| E_LIB_IN_USE | S-16 | Hapus item yang masih dirujuk proyek aktif | Tawarkan arsipkan |

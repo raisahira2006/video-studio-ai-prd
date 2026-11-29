@@ -1,6 +1,6 @@
 # DATABASE.md — Skema Database
-**Versi:** 1.1 · **Tanggal:** 2026-11-29 · **Turunan dari:** [PRD.md](PRD.md) v1.1 · [DECISIONS.md](DECISIONS.md)
-**Kebenaran eksekusi:** [`db/schema.sql`](../db/schema.sql) (DDL, 33 tabel + 2 view) dan [`db/seed.sql`](../db/seed.sql)
+**Versi:** 1.2 · **Tanggal:** 2026-11-29 · **Turunan dari:** [PRD.md](PRD.md) v1.1 · [DECISIONS.md](DECISIONS.md)
+**Kebenaran eksekusi:** [`db/schema.sql`](../db/schema.sql) (DDL, 37 tabel + 2 view) dan [`db/seed.sql`](../db/seed.sql)
 
 > Dokumen ini menjelaskan **mengapa** skema berbentuk demikian. Bila dokumen dan `schema.sql` berbeda, `schema.sql` yang menang dan dokumen wajib diperbaiki.
 
@@ -9,7 +9,7 @@
 Dijalankan pada SQLite 3.53.1 (host dev), hari ini:
 
 ```
-SCHEMA OK — 35 objek (33 tabel + 2 view)
+SCHEMA OK — 39 objek (37 tabel + 2 view)
 SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 track musik
 9/9 constraint test lulus:
   PASS shopee max_ai_level=1      PASS reject bad provider kind
@@ -17,6 +17,9 @@ SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 
   PASS price snapshot stored      PASS unique variant
   PASS view readiness sees fail   PASS v_project_cost sums
   PASS unique shot order
+7/7 uji library (v1.2): recipe insert · unique name · version unique ·
+  recipe delete → project.recipe_id NULL · script delete cascades versions ·
+  usage insert · status enum
 ```
 
 *Catatan jujur:* ini verifikasi di **SQLite host Linux**, bukan di dalam build Tauri. Paritas SQLite desktop (bundled `rusqlite`) wajib diuji ulang di CI per OS (lihat QA.md).
@@ -80,7 +83,18 @@ SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 
 | `render_job` | `id` | `variant_id`, **`script_hash`**, `state`, `progress_pct`, `estimate_usd`, `estimate_confidence`, `actual_usd` | `script_hash` harus = `script.approved_hash` |
 | `render_unit` | `id` | `job_id`, `shot_id`, `kind`, `state`, `attempts`, **`price_snapshot_json`**, `cost_usd`, `request_hash` | resume & idempotensi |
 
-### 3.5 Biaya, musik, 3D/MCP, audit
+### 3.5 Library reusable (FR-12)
+
+| Tabel | Kunci | Kolom penting | Aturan |
+|---|---|---|---|
+| `pipeline_recipe` | `id` | `workspace_id`, `name`, `category_id`, `config_json` (model per task, parameter skill), `flow_json` (urutan langkah + skill), `is_builtin`, `use_count`, `last_used_at`, `version` | nama unik per workspace; **tanpa** key/media; arsip lewat `archived_at` |
+| `script_library` | `id` | `workspace_id`, `name`, `category_id`, `language`, `status` ∈ active/archived, `content_md`, `content_json`, `ai_level`, `hook_formula`, `est_duration_s`, `word_count`, `tags_json`, `source_project_id`, `source_script_id`, `use_count`, `version`, `deleted_at` | nama unik per workspace; soft delete lalu purge |
+| `script_library_version` | id + UNIQUE(`library_id`,`version`) | `content_json`, `content_hash`, `note` | riwayat; cascade saat item dihapus |
+| `library_usage` | `id` | `item_type` ∈ recipe/script, `item_id`, `project_id`, `used_at` | jejak pemakaian untuk hitungan & audit |
+
+Tautan: `project.recipe_id` → `pipeline_recipe(id) ON DELETE SET NULL` — menghapus resep **tidak** menghapus proyek yang pernah memakainya.
+
+### 3.6 Biaya, musik, 3D/MCP, audit
 
 | Tabel | Kunci | Kolom penting | Aturan |
 |---|---|---|---|
@@ -109,6 +123,9 @@ SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 
 | INV-05 | Script `approved` otomatis jadi `edited` saat `content_json` berubah | butuh hook aplikasi | test |
 | INV-06 | Asset tidak dihapus bila ada `asset_usage` | FK hanya satu arah | test GC |
 | INV-07 | `project_variant` wajib punya `compliance_check` status ≠ fail sebelum `status='ready'` | state machine | test |
+| INV-08 | Script yang dipakai dari library selalu masuk proyek sebagai `status='edited'` (approval tidak diwarisi) | lintas tabel + aturan bisnis | test FR-12.4 |
+| INV-09 | `script_library.content_json` = sumber kebenaran; `content_md` hanya turunan | tidak dapat ditegakkan DB | test sinkronisasi |
+| INV-10 | Item library terhapus tidak muncul di pemilih, tetapi `library_usage` tetap ada sebagai jejak | soft delete | test FR-12.6 |
 
 ## 6. Indeks & performa
 

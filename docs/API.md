@@ -119,6 +119,51 @@ Konvensi umum: semua payload JSON; waktu ISO-8601 UTC; uang `{amount: number, cu
 → [{ "url":"https://...", "license":"pexels","thumb":"..." }]
 ```
 
+### A.7 Library (resep flow & script) — FR-12
+
+```jsonc
+// library.recipe.save  (dari proyek)
+{ "projectId":"prj_01J","name":"Shopee demo 30s",
+  "description":"hook pertanyaan + 2 demo + CTA keranjang",
+  "tags":["shopee","30s"] }
+→ { "recipeId":"rcp_01J","version":1 }
+
+// library.recipe.list
+{ "workspaceId":"ws_01J","categoryId":"shopee_affiliate","q":"demo" }
+→ [{ "id":"rcp_01J","name":"Shopee demo 30s","steps":5,"modelsMapped":4,
+      "useCount":3,"lastUsedAt":"2026-11-29T09:10:00Z" }]
+
+// library.recipe.apply
+{ "recipeId":"rcp_01J","workspaceId":"ws_01J","title":"Rak bumbu 2" }
+→ { "projectId":"prj_02K","applied":{"steps":5,"models":4,"template":"tpl_shopee_demo"},
+    "warnings":[] }
+
+// library.script.save
+{ "projectId":"prj_01J","name":"Rak bumbu 30s","tags":["shopee","bumbu"] }
+→ { "scriptLibId":"slib_01J","version":1,"wordCount":78,"estDurationS":30 }
+
+// library.script.apply
+{ "scriptLibId":"slib_01J","projectId":"prj_02K" }
+→ { "scriptId":"scr_02K","version":1,"status":"edited","approvalRequired":true }
+
+// library.item.update   (resep atau script)
+{ "itemType":"script","itemId":"slib_01J","name":"Rak bumbu 30s v2","contentJson":{ "scenes":[...] } }
+→ { "version":2,"contentHash":"sha256:..." }
+
+// library.item.archive
+{ "itemType":"recipe","itemId":"rcp_01J" } → { "status":"archived" }
+
+// library.item.delete
+{ "itemType":"script","itemId":"slib_01J","confirm":true }
+→ { "deleted":true,"versionsRemoved":3,"projectsUnaffected":2 }
+  | { "error":"E_LIB_IN_USE","projects":[{"id":"prj_02K","title":"..."}] }
+
+// library.history
+{ "scriptLibId":"slib_01J" } → [{ "version":1,"contentHash":"sha256:...","createdAt":"..." }]
+```
+
+**Aturan:** `apply` selalu **menyalin**, tidak menautkan; script hasil salin berstatus `edited` sehingga approval wajib diulang (INV-08).
+
 ---
 
 ## B. Provider adapter contract
@@ -179,6 +224,9 @@ type ErrCode = 'Retryable'|'RateLimited'|'AuthFailed'|'InvalidRequest'|'Fatal';
 | `render.start` | `{projectId,variantId,estimateAck}` | `{jobId}` | **ya** |
 | `compliance.check` | `{projectId}` | `{results[]}` | tidak |
 | `scene.apply` | `{sceneId,code}` | `{ok}` | **ya** |
+| `library.list` | `{itemType,workspaceId}` | `[{id,name,category,useCount}]` | tidak |
+| `library.apply` | `{itemType,itemId,projectId}` | `{applied}` / `{scriptId}` | tidak |
+| `library.delete` | `{itemType,itemId}` | `{deleted}` | **ya** |
 
 Batasan: path hanya di bawah `library_root`; tool dengan konfirmasi menolak bila dipanggil tanpa `confirm: true`.
 

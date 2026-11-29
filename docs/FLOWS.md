@@ -161,6 +161,31 @@ flowchart TD
     J --> K[Set otomatis: render 3D non-fotorealistis = L1]
 ```
 
+## F11. Library: simpan, pakai ulang, edit, hapus (FR-12)
+
+```mermaid
+flowchart TD
+    A[Proyek selesai / script approved] --> B{Simpan ke library}
+    B -- resep flow --> C[Ambil langkah + model per task + template + param skill]
+    B -- script --> D[Ambil content_json + metadata durasi/kata/tag]
+    C --> E{Nama unik?}
+    D --> E
+    E -- tidak --> E1[E_LIB_NAME_DUP + saran nama] --> E
+    E -- ya --> F[Simpan: use_count=0, version=1]
+    F --> G[Library: Pakai / Edit / Arsip / Hapus]
+
+    G -- Pakai resep --> H[Proyek baru: langkah + model + template terisi, stage=idea]
+    G -- Pakai script --> I[Salin ke proyek sebagai versi baru status=edited]
+    I --> J[Approval wajib diulang]
+
+    G -- Edit --> K[Simpan: version+1 + riwayat di script_library_version]
+    G -- Arsip --> L[Tersembunyi dari pemilih, data tetap]
+    G -- Hapus --> M{Ada proyek aktif merujuk?}
+    M -- ya --> N[E_LIB_IN_USE: tawarkan arsipkan]
+    M -- tidak --> O[Soft delete → purge permanen]
+    O --> P[Script: versi ikut terhapus · Resep: project.recipe_id NULL]
+```
+
 ## F10. Gagal & pemulihan
 
 | Skenario | Perilaku | Bukti/uji |
@@ -172,3 +197,5 @@ flowchart TD
 | DB terkunci (crash) | WAL recovery; proyek tidak hilang | QA-DB-01 |
 | Ruleset usang | Banner, temuan ditandai `ruleset_stale` | QA-CP-01 |
 | Shopee menempel label AI otomatis | Panduan banding + simpan metadata produksi sebagai bukti | QA-CP-02 |
+| Item library dihapus saat dipakai proyek | Proyek tidak terhapus; tautan resep jadi NULL, script di proyek tetap utuh | QA-LIB-03 |
+| Nama library bentrok | Saran nama otomatis, tidak menimpa | QA-LIB-01 |

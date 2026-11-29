@@ -268,6 +268,7 @@ CREATE TABLE IF NOT EXISTS project (
   category_id    TEXT NOT NULL REFERENCES video_category(id) ON DELETE RESTRICT,
   product_id     TEXT REFERENCES product(id) ON DELETE SET NULL,
   template_id    TEXT REFERENCES template(id) ON DELETE SET NULL,
+  recipe_id      TEXT REFERENCES pipeline_recipe(id) ON DELETE SET NULL,
   pipeline_stage TEXT NOT NULL DEFAULT 'idea' CHECK (pipeline_stage IN
                    ('idea','script','assets','template','review','render','done','archived')),
   ai_level       INTEGER NOT NULL DEFAULT 0 CHECK (ai_level BETWEEN 0 AND 2),
@@ -459,6 +460,73 @@ CREATE TABLE IF NOT EXISTS activity_log (
   detail_json    TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS ix_activity_entity ON activity_log(entity_type, entity_id);
+
+-- ------------------------------------------------------------- library
+-- Aset reusable: resep flow produksi & script siap pakai (FR-12)
+CREATE TABLE IF NOT EXISTS pipeline_recipe (
+  id             TEXT PRIMARY KEY,
+  workspace_id   TEXT REFERENCES workspace(id) ON DELETE CASCADE,
+  name           TEXT NOT NULL,
+  description    TEXT,
+  category_id    TEXT REFERENCES video_category(id) ON DELETE SET NULL,
+  config_json    TEXT NOT NULL,                  -- {steps[], modelIds{}, notes{}, skillParams{}}
+  flow_json      TEXT NOT NULL DEFAULT '[]',     -- urutan langkah + skill id per langkah
+  is_builtin     INTEGER NOT NULL DEFAULT 0 CHECK (is_builtin IN (0,1)),
+  use_count      INTEGER NOT NULL DEFAULT 0,
+  last_used_at   TEXT,
+  version        INTEGER NOT NULL DEFAULT 1,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  archived_at    TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_recipe_name ON pipeline_recipe(COALESCE(workspace_id,''), name);
+CREATE INDEX IF NOT EXISTS ix_recipe_category ON pipeline_recipe(category_id);
+
+CREATE TABLE IF NOT EXISTS script_library (
+  id             TEXT PRIMARY KEY,
+  workspace_id   TEXT REFERENCES workspace(id) ON DELETE CASCADE,
+  name           TEXT NOT NULL,
+  category_id    TEXT REFERENCES video_category(id) ON DELETE SET NULL,
+  language       TEXT NOT NULL DEFAULT 'id-ID',
+  status         TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),
+  content_md     TEXT NOT NULL,
+  content_json   TEXT NOT NULL,
+  ai_level       INTEGER NOT NULL DEFAULT 0 CHECK (ai_level BETWEEN 0 AND 2),
+  hook_formula   TEXT,
+  est_duration_s INTEGER,
+  word_count     INTEGER,
+  tags_json      TEXT NOT NULL DEFAULT '[]',
+  source_project_id TEXT REFERENCES project(id) ON DELETE SET NULL,
+  source_script_id  TEXT REFERENCES script(id) ON DELETE SET NULL,
+  use_count      INTEGER NOT NULL DEFAULT 0,
+  last_used_at   TEXT,
+  version        INTEGER NOT NULL DEFAULT 1,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  deleted_at     TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_scriptlib_name ON script_library(COALESCE(workspace_id,''), name);
+CREATE INDEX IF NOT EXISTS ix_scriptlib_cat ON script_library(category_id, status);
+
+CREATE TABLE IF NOT EXISTS script_library_version (
+  id             TEXT PRIMARY KEY,
+  library_id     TEXT NOT NULL REFERENCES script_library(id) ON DELETE CASCADE,
+  version        INTEGER NOT NULL,
+  content_json   TEXT NOT NULL,
+  content_hash   TEXT NOT NULL,
+  note           TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (library_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS library_usage (
+  id             TEXT PRIMARY KEY,
+  item_type      TEXT NOT NULL CHECK (item_type IN ('recipe','script')),
+  item_id        TEXT NOT NULL,
+  project_id     TEXT REFERENCES project(id) ON DELETE SET NULL,
+  used_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS ix_libusage_item ON library_usage(item_type, item_id);
 
 -- --------------------------------------------------------------- views
 CREATE VIEW IF NOT EXISTS v_project_cost AS

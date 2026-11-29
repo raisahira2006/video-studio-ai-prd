@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video Studio — Library</title>
+<style>
+:root{--ink-950:#0e0f0d;--ink-900:#141613;--ink-850:#191c18;--ink-800:#1f231e;--ink-700:#2a2f28;
+--line:#343a31;--line-soft:#262a24;--paper-0:#f2efe6;--paper-1:#c9c5b8;--paper-2:#8f8d82;--paper-3:#7d8277;
+--copper-500:#c87a3f;--copper-400:#e3965a;--copper-600:#a85f2c;--sage:#7fa07a;--amber:#d9a441;--brick:#c2553f;
+--font-ui:"Inter Tight","Segoe UI",system-ui,-apple-system,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;
+--r-1:4px;--r-2:7px;--r-3:11px;--shadow:0 12px 32px -18px rgba(0,0,0,.9)}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 420px at 10% -12%,#1b1f19 0%,transparent 60%),var(--ink-950);
+color:var(--paper-0);font:14px/1.45 var(--font-ui);-webkit-font-smoothing:antialiased}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:12px}
+.dim{color:var(--paper-3)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.shell{display:grid;grid-template-rows:52px minmax(0,1fr) 44px;height:100vh;min-height:640px}
+.topbar{display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#151713,#111310)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600}
+.brand .mark{width:22px;height:22px;border-radius:5px;background:conic-gradient(from 210deg,var(--copper-500),#7a4a22 40%,#2b2f28 75%,var(--copper-500));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.spacer{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:28px;padding:5px 10px;border-radius:var(--r-2);border:1px solid var(--line);background:var(--ink-800);font-size:12px}
+.btn:hover{background:var(--ink-700)}
+.btn.primary{background:var(--copper-500);border-color:var(--copper-600);color:#1a1207;font-weight:600}
+.btn.danger{color:#e09080;border-color:#4b3025;background:#1d1411}
+.btn.sm{min-height:24px;padding:3px 8px;font-size:11px}
+.main{padding:18px 20px 26px;overflow:auto}
+.hd{display:flex;align-items:flex-end;gap:14px;margin-bottom:14px}
+.hd h1{margin:0;font-size:21px;letter-spacing:-.02em}
+.hd p{margin:3px 0 0;color:var(--paper-2);font-size:12.5px}
+.tabs{display:flex;gap:2px;border:1px solid var(--line);border-radius:var(--r-2);padding:2px;background:var(--ink-900)}
+.tabs button{height:26px;padding:0 12px;border-radius:5px;font-size:12.5px;color:var(--paper-2)}
+.tabs button.on{background:#282d24;color:var(--paper-0)}
+.filters{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.search{display:flex;align-items:center;gap:7px;height:28px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-2);background:var(--ink-850);color:var(--paper-3);min-width:250px}
+.chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:var(--ink-850);font-size:11px;color:var(--paper-1)}
+.chip.on{border-color:#6b4526;background:#251b12;color:var(--copper-400)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:var(--r-3);background:linear-gradient(180deg,#1b1f1a,#171a16);box-shadow:var(--shadow);display:flex;flex-direction:column}
+.card .top{padding:11px 12px 9px;border-bottom:1px solid var(--line-soft)}
+.card .name{font-size:13px;font-weight:600;line-height:1.3;margin-bottom:4px}
+.card .meta{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.card .body{padding:10px 12px;display:grid;gap:6px;font-size:11.5px;color:var(--paper-2)}
+.kv{display:grid;grid-template-columns:78px 1fr;gap:3px 8px}
+.kv span{color:var(--paper-3);font-size:11px}
+.kv b{font-weight:500;color:var(--paper-1)}
+.flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-family:var(--font-mono);font-size:10px;color:var(--paper-2);margin-top:2px}
+.flow i{font-style:normal;border:1px solid var(--line-soft);border-radius:3px;padding:1px 5px;background:#151813}
+.card .acts{display:flex;gap:6px;padding:9px 12px;border-top:1px solid var(--line-soft);margin-top:auto;flex-wrap:wrap}
+.builtin{font-family:var(--font-mono);font-size:9.5px;color:var(--amber);border:1px solid #5b4622;background:#1f1a10;border-radius:3px;padding:1px 5px}
+.warn{font-family:var(--font-mono);font-size:9.5px;color:#e0796a;border:1px solid #5a2b23;background:#20110f;border-radius:3px;padding:1px 5px}
+.ok{font-family:var(--font-mono);font-size:9.5px;color:var(--sage);border:1px solid #2f4432;background:#131a14;border-radius:3px;padding:1px 5px}
+dialog{border:1px solid #4b3025;border-radius:var(--r-3);background:#181410;color:var(--paper-0);max-width:430px;padding:0}
+dialog::backdrop{background:rgba(6,8,6,.72)}
+.dlg{padding:16px}
+.dlg h3{margin:0 0 6px;font-size:15px}
+.dlg p{margin:0 0 12px;font-size:12.5px;color:var(--paper-1);line-height:1.5}
+.dlg ul{margin:0 0 12px;padding-left:16px;font-size:12px;color:var(--paper-2)}
+.dlg .row{display:flex;gap:8px;justify-content:flex-end}
+.statusbar{display:flex;align-items:center;gap:14px;padding:0 16px;border-top:1px solid var(--line);background:#101210;color:var(--paper-2);font-size:11.5px}
+.statusbar .item{font-family:var(--font-mono);font-size:11px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand"><span class="mark"></span>Video Studio</div>
+    <span class="dim">/</span><span>Library</span>
+    <div class="spacer"></div>
+    <button class="btn">Impor dari berkas</button>
+    <button class="btn primary">+ Resep baru</button>
+  </header>
+
+  <main class="main">
+    <div class="hd">
+      <div>
+        <h1>Library reusable</h1>
+        <p>Resep flow dan script siap pakai. Pakai ulang tanpa menautkan: setiap pemakaian membuat salinan sendiri.</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="tabs"><button class="on">Resep flow · 3</button><button>Script · 12</button></div>
+    </div>
+
+    <div class="filters">
+      <div class="search">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+        Cari nama atau isi script
+      </div>
+      <span class="chip on">Shopee Affiliate</span>
+      <span class="chip">Short</span>
+      <span class="chip">Long</span>
+      <span class="chip">arsip</span>
+      <span class="dim mono" style="margin-left:auto">3 resep · 0 arsip</span>
+    </div>
+
+    <section class="grid">
+      <article class="card">
+        <div class="top">
+          <div class="name">Shopee 30s · Demo produk nyata</div>
+          <div class="meta"><span class="builtin">bawaan</span><span class="chip">Shopee Affiliate</span><span class="chip">9:16 · 1:1</span></div>
+        </div>
+        <div class="body">
+          <div class="flow"><i>brief</i>›<i>hook</i>›<i>script</i>›<i>visual</i>›<i>lint</i>›<i>compliance</i></div>
+          <div class="kv">
+            <span>Model</span><b>script · TTS · image dipetakan</b>
+            <span>Template</span><b>Shopee Demo</b>
+            <span>Batas AI</span><b style="color:var(--sage)">L1 · wajib footage asli</b>
+            <span>Dipakai</span><b>7 proyek · terakhir 2 jam lalu</b>
+          </div>
+        </div>
+        <div class="acts">
+          <button class="btn primary sm">Pakai</button>
+          <button class="btn sm" title="Resep bawaan tidak dapat diubah; duplikat untuk mengubah">Duplikat untuk ubah</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="top">
+          <div class="name">Short 30s · Hook-Value-CTA</div>
+          <div class="meta"><span class="builtin">bawaan</span><span class="chip">Short</span><span class="chip">9:16</span></div>
+        </div>
+        <div class="body">
+          <div class="flow"><i>brief</i>›<i>hook</i>›<i>script</i>›<i>visual</i>›<i>prompt</i></div>
+          <div class="kv">
+            <span>Shot</span><b>2–4 s per shot</b>
+            <span>Narasi</span><b>165 kata/menit</b>
+            <span>Caption</span><b>2–4 kata per blok</b>
+            <span>Dipakai</span><b>21 proyek · kemarin</b>
+          </div>
+        </div>
+        <div class="acts">
+          <button class="btn primary sm">Pakai</button>
+          <button class="btn sm" title="Resep bawaan tidak dapat diubah; duplikat untuk mengubah">Duplikat untuk ubah</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="top">
+          <div class="name">Kopi Nusantara · review grinder harian</div>
+          <div class="meta"><span class="chip">Short</span><span class="chip">id-ID</span><span class="chip">dibuat sendiri</span></div>
+        </div>
+        <div class="body">
+          <div class="flow"><i>brief</i>›<i>hook</i>›<i>script</i>›<i>visual</i>›<i>voice</i>›<i>caption</i></div>
+          <div class="kv">
+            <span>Model</span><b>script · TTS (ElevenLabs v4)</b>
+            <span>Template</span><b>Vertical Fast</b>
+            <span>Dipakai</span><b>2 proyek · 3 hari lalu</b>
+          </div>
+        </div>
+        <div class="acts">
+          <button class="btn primary sm">Pakai</button>
+          <button class="btn sm">Edit</button>
+          <button class="btn sm">Arsipkan</button>
+          <button class="btn danger sm" data-del="resep">Hapus</button>
+        </div>
+      </article>
+
+      <!-- script cards -->
+      <article class="card">
+        <div class="top">
+          <div class="name">Rak bumbu lipat 30s</div>
+          <div class="meta"><span class="chip">Shopee</span><span class="chip">30 s</span><span class="chip">78 kata</span><span class="ok">lolos linter</span></div>
+        </div>
+        <div class="body">
+          <div class="kv">
+            <span>Hook</span><b>result-first · “muat 12 botol?”</b>
+            <span>Klaim</span><b>6 listing · 2 observasi · 0 tanpa bukti</b>
+            <span>Asal</span><b>proyek Rak Bumbu Lipat</b>
+            <span>Dipakai</span><b>3× · versi 2</b>
+          </div>
+        </div>
+        <div class="acts">
+          <button class="btn primary sm">Pakai di proyek</button>
+          <button class="btn sm">Edit</button>
+          <button class="btn sm">Versi (2)</button>
+          <button class="btn danger sm" data-del="script">Hapus</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="top">
+          <div class="name">Contoh: 3 kebiasaan menyimpan kopi</div>
+          <div class="meta"><span class="chip">Short</span><span class="chip">18 kata</span><span class="chip">draft</span></div>
+        </div>
+        <div class="body">
+          <div class="kv">
+            <span>Hook</span><b>curiosity gap · “bukan bijinya”</b>
+            <span>Asal</span><b>seed contoh</b>
+            <span>Dipakai</span><b>0×</b>
+          </div>
+        </div>
+        <div class="acts">
+          <button class="btn primary sm">Pakai di proyek</button>
+          <button class="btn sm">Edit</button>
+          <button class="btn danger sm" data-del="script">Hapus</button>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span class="item">3 resep · 12 script · 1 arsip</span>
+    <span class="item">apply = salin · approval diulang</span>
+    <div class="spacer"></div>
+    <span class="item">lokal · 0 request</span>
+  </footer>
+</div>
+
+<dialog id="del">
+  <div class="dlg">
+    <h3>Hapus “Rak bumbu lipat 30s”?</h3>
+    <p>Script ini pernah dipakai di <b>2 proyek</b>. Proyek tersebut <b>tidak</b> akan dihapus.</p>
+    <ul>
+      <li>Riwayat versi (2 versi) ikut terhapus</li>
+      <li>Proyek yang memakainya tetap utuh, hanya kehilangan tautan</li>
+      <li>Bisa diarsipkan sebagai gantinya bila masih mungkin dipakai</li>
+    </ul>
+    <div class="row">
+      <button class="btn" id="cancel">Batal</button>
+      <button class="btn" id="archive">Arsipkan saja</button>
+      <button class="btn danger" id="confirm">Hapus permanen</button>
+    </div>
+  </div>
+</dialog>
+<script>
+const d=document.getElementById('del');
+document.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>d.showModal()));
+document.getElementById('cancel').onclick=()=>d.close();
+document.getElementById('archive').onclick=()=>d.close();
+document.getElementById('confirm').onclick=()=>d.close();
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+}));
+document.querySelectorAll('.filters .chip').forEach(c=>c.addEventListener('click',()=>c.classList.toggle('on')));
+</script>
+</body>
+</html>

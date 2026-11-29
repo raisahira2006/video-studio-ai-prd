@@ -53,6 +53,16 @@
 | FR-11.1 | EXP-01: satu proyek → 3 rasio |
 | FR-11.2 | EXP-02: frame sampel bebas watermark |
 | FR-11.3 | EXP-03: metadata sidecar memuat disclosure |
+| FR-12.1 | LIB-01: simpan resep dari proyek → config memuat model+template, tanpa key/media |
+| FR-12.2 | LIB-02: simpan script → wordCount & estDuration terisi |
+| FR-12.3 | LIB-03: apply resep → proyek baru stage `idea`, model & template terisi |
+| FR-12.4 | LIB-04: apply script → `status=edited`, `approvalRequired=true`; edit di proyek tidak mengubah library |
+| FR-12.5 | LIB-05: update script → version+1, entri riwayat bertambah |
+| FR-12.6 | LIB-06: hapus script → versi ikut terhapus (cascade), proyek tetap ada |
+| FR-12.7 | LIB-07: arsip menyembunyikan dari pemilih, data tetap; hapus resep → `project.recipe_id` NULL |
+| FR-12.8 | LIB-08: filter kategori/bahasa/tag & pencarian isi script |
+| FR-12.9 | LIB-09: `use_count` & `last_used_at` terbarui tiap apply |
+| FR-12.10 | LIB-10: nama duplikat → `E_LIB_NAME_DUP` + saran; tidak menimpa |
 
 ## 3. Skenario beban
 

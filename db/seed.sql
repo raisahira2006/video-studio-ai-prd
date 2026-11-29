@@ -82,4 +82,30 @@ INSERT INTO music_track (id, title, artist, license_type, license_note, commerci
   ('mtr_rf_chill','Chill Business 02','Royalty Free Co','royalty_free','Lisensi komersial per-seat',1),
   ('mtr_unknown_sample','Unknown Sample','-','unknown','Tidak jelas',0);
 
+-- ------------------------------------------------- library resep builtin
+INSERT INTO pipeline_recipe (id, workspace_id, name, description, category_id, config_json, flow_json, is_builtin) VALUES
+  ('rcp_short_30',NULL,'Short 30s · Hook-Value-CTA','Resep video pendek 9:16: hook 3 varian, 5 blok, caption 2-4 kata','short',
+   '{"models":{"script":"m_gpt_script","tts":"m_eleven_flash","image":"m_flux_img"},"template":"tpl_vertical_fast","skillParams":{"shotSeconds":[2,4],"wpm":165,"captionWords":[2,4]}}',
+   '[{"step":"brief","skill":"research-brief"},{"step":"hook","skill":"hook-lab"},{"step":"script","skill":"script-short"},{"step":"visual","skill":"visual-shotlist"},{"step":"prompt","skill":"visual-prompt"}]',1),
+  ('rcp_long_10',NULL,'Long 10m · Chaptered','Resep 16:9: hook 30s, 5 bab, re-hook menit 2-3, timestamp','long',
+   '{"models":{"script":"m_claude_script","tts":"m_eleven_v4"},"template":"tpl_chaptered","skillParams":{"wpm":155,"chapterMinutes":[2,4],"rehookAtS":180}}',
+   '[{"step":"brief","skill":"research-brief"},{"step":"hook","skill":"hook-lab"},{"step":"script","skill":"script-long"},{"step":"visual","skill":"visual-shotlist"}]',1),
+  ('rcp_shopee_30',NULL,'Shopee 30s · Demo produk nyata','Resep Shopee: pertanyaan pembeli, 2 demo, CTA keranjang, AI level maks 1','shopee_affiliate',
+   '{"models":{"script":"m_gpt_script","tts":"m_eleven_flash"},"template":"tpl_shopee_demo","skillParams":{"maxAiLevel":1,"requiredShots":["product","usage","benefit"],"claimSource":"facts_only"}}',
+   '[{"step":"brief","skill":"research-brief"},{"step":"hook","skill":"hook-lab"},{"step":"script","skill":"script-shopee"},{"step":"visual","skill":"visual-shotlist"},{"step":"lint","skill":"claim-lint"},{"step":"compliance","skill":"affiliate-compliance-map"}]',1);
+
+INSERT INTO workspace (id, name, slug, default_locale) VALUES
+  ('ws_demo','Contoh Brand','contoh-brand','id-ID');
+
+INSERT INTO script_library (id, workspace_id, name, category_id, language, content_md, content_json, ai_level, hook_formula, est_duration_s, word_count, tags_json) VALUES
+  ('slib_example_short','ws_demo','Contoh: 3 kebiasaan menyimpan kopi','short','id-ID',
+   '# Contoh script short
+Hook: "Kopi kamu pahit? Bukan bijinya."',
+   '{"scenes":[{"i":1,"role":"hook","t":3,"vo":"Kopi kamu pahit? Bukan bijinya.","onScreen":"BUKAN BIJINYA","visual":"gelas kopi diangkat, uap terlihat"},{"i":2,"role":"body","t":12,"vo":"Tiga kebiasaan ini bikin aroma hilang.","onScreen":"3 KEBIASAAN","visual":"tiga stop-motion wadah"}]}',
+   0,'curiosity_gap',30,18,'["kopi","edukasi"]');
+
+INSERT INTO script_library_version (id, library_id, version, content_json, content_hash, note) VALUES
+  ('slibv_example_short_1','slib_example_short',1,
+   '{"scenes":[{"i":1,"role":"hook","t":3,"vo":"Kopi kamu pahit? Bukan bijinya."}]}','sha256:example','seed');
+
 INSERT INTO schema_migrations (version, name) VALUES (1, 'initial-schema');

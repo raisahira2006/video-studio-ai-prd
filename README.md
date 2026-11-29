@@ -10,14 +10,14 @@ Bukan kode aplikasi. Ini sumber kebenaran yang bisa langsung dipakai untuk imple
 
 | Path | Isi |
 |---|---|
-| [`docs/PRD.md`](docs/PRD.md) | Product requirements: tujuan, persona, aturan, FR-01..FR-11, NFR, DoD |
+| [`docs/PRD.md`](docs/PRD.md) | Product requirements: tujuan, persona, aturan, FR-01..FR-12, NFR, DoD |
 | [`docs/RESEARCH.md`](docs/RESEARCH.md) | Riset pasar, komunitas, repo, stack, harga, **kepatuhan platform** |
 | [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) | Aturan Shopee / YouTube / Instagram / Facebook / TikTok untuk video affiliate |
 | [`docs/SKILLS-RESEARCH.md`](docs/SKILLS-RESEARCH.md) | Riset & analisis skill video (hook, retensi, visual, caption) |
 | [`docs/SKILLS.md`](docs/SKILLS.md) | Katalog 12 skill + aturan per kategori + evaluasi |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Tabel keputusan D1–D16 & pertanyaan terbuka O1–O6 |
 | [`docs/TRD.md`](docs/TRD.md) | Arsitektur, alur data, encoder, keamanan, keterbatasan |
-| [`docs/FSD.md`](docs/FSD.md) | Spesifikasi 15 layar + kode error |
+- [`docs/FSD.md`](docs/FSD.md) | Spesifikasi 16 layar (termasuk Library) + kode error |
 | [`docs/API.md`](docs/API.md) | IPC, kontrak provider, MCP, event |
 | [`docs/DATABASE.md`](docs/DATABASE.md) | Penjelasan skema, invariant, indeks, migrasi |
 | [`docs/ERD.md`](docs/ERD.md) | ERD + diagram state (Mermaid) |
@@ -30,7 +30,7 @@ Bukan kode aplikasi. Ini sumber kebenaran yang bisa langsung dipakai untuk imple
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Token, komponen, aksesibilitas |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Versi + metrik gerbang |
 | [`docs/adr/`](docs/adr/) | 16 ADR (satu keputusan per file) |
-| [`db/schema.sql`](db/schema.sql) | DDL SQLite (33 tabel + 2 view) — **sudah dieksekusi** |
+| [`db/schema.sql`](db/schema.sql) | DDL SQLite (37 tabel + 2 view) — **sudah dieksekusi** |
 | [`db/seed.sql`](db/seed.sql) | Seed: provider, model, 16 rule kepatuhan, kategori, template |
 | [`skills/`](skills/) | SKILL.md + manifest.json (hook-lab, script-shopee, visual-prompt) |
 | [`mockups/`](mockups/) | Mockup HTML/PNG (papan produksi, wizard) |
@@ -41,7 +41,11 @@ Bukan kode aplikasi. Ini sumber kebenaran yang bisa langsung dipakai untuk imple
 |---|---|
 | ![board](mockups/board.png) | ![wizard](mockups/wizard.png) |
 
-Buka langsung di browser: `mockups/board.html`, `mockups/wizard.html`.
+Library reusable (resep flow & script):
+
+![library](mockups/library.png)
+
+Buka langsung di browser: `mockups/board.html`, `mockups/wizard.html`, `mockups/library.html`.
 
 ## Tiga temuan yang membentuk desain ini
 
@@ -51,7 +55,7 @@ Buka langsung di browser: `mockups/board.html`, `mockups/wizard.html`.
 
 ## Verifikasi yang sudah dijalankan
 
-- `db/schema.sql` + `db/seed.sql`: dieksekusi di SQLite 3.53.1 → 35 objek, seed berhasil, **9 uji constraint lulus** (termasuk `shopee_affiliate.max_ai_level = 1`, snapshot harga, unique shot order).
+- `db/schema.sql` + `db/seed.sql`: dieksekusi di SQLite 3.53.1 → 39 objek, seed berhasil, **16 uji constraint lulus** (termasuk `shopee_affiliate.max_ai_level = 1`, snapshot harga, unique shot order, serta library resep/script: unique name, cascade versi, `recipe_id` NULL saat resep dihapus).
 - Skill: frontmatter `name`/`description` valid (format Agent Skills), `manifest.json` parse, SKILL.md < 500 baris.
 - Mockup: dicek di browser headless (1440×900) — overflow horizontal 0, elemen terpotong 0.
 
