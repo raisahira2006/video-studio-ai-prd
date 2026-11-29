@@ -95,6 +95,17 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | Font bundling untuk subtitle | belum ada font yang dibundel | DEFERRED |
 | Windows / macOS / CI | tidak dijalankan | **NOT VERIFIED** |
 
+### S6 — compliance
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| Evaluator 34 rule / 4 ruleset dari seed asli | `compliance_s6` 21/21 | VERIFIED (linux) |
+| CP-01: AI Level 2 + target Shopee → blokir | SH-02 error dengan sumber & fix | VERIFIED |
+| CP-02: shot product/usage/benefit kurang → blokir | SH-03 menyebut ketiganya | VERIFIED |
+| Severity dari DB, bukan kode | naik/turun severity mengubah status | VERIFIED |
+| `check_kind` tanpa mesin tidak pernah "lulus" | `Unsupported` → `fail` bila error | VERIFIED |
+| Preflight gate di lapisan UI/render | belum disambungkan | NOT VERIFIED |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash

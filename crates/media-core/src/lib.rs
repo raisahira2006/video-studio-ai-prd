@@ -9,6 +9,7 @@
 
 pub mod assembly;
 pub mod canon;
+pub mod compliance;
 pub mod db;
 pub mod encode;
 pub mod ffmpeg_gate;
