@@ -72,6 +72,9 @@ else
   skip_or_fail "npm/node_modules" true
 fi
 
+# INS-13: paritas tiga OS untuk preflight installer (PRD FR-16.11).
+run "Installer: paritas 3 OS" python3 scripts/check-installer-parity.py
+
 printf '\n========================================\n'
 if [ "$fail" -ne 0 ]; then
   echo "HASIL KESELURUHAN: GAGAL"

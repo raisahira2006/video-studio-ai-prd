@@ -174,6 +174,21 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | AD-09 rollback kerangka (bobot kembali ke versi sebelumnya) | belum diimplementasikan | NOT VERIFIED |
 | Impor metrik via API platform | di luar cakupan (CSV manual) | DEFERRED |
 
+### S12 — installer & rilis
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| INS-13 paritas 3 OS × 5 kategori (versi OS, arch, disk, runtime, binari) | `install_s12` 15/15 + `scripts/check-installer-parity.py` di gate | VERIFIED (linux) |
+| INS-11 tanpa penerimaan EULA/`-y` otomatis; tidak menjalankan sudo/elevasi | idem + kontrol negatif | VERIFIED |
+| INS-15 Linux tanpa hak tulis → `E_NO_SUDO` + perintah untuk disalin | idem | VERIFIED |
+| INS-06/INS-16 Blender opsional tidak memblokir, hanya menonaktifkan 3D | idem | VERIFIED |
+| INS-01/02/09/10/12 gerbang A: blokir sebelum salin file, `E_DISK_LOW`, `E_OS_UNSUPPORTED` | idem | VERIFIED |
+| FR-16.8/INS-14 first-run banner & `E_NOTARIZATION` (tanpa menonaktifkan Gatekeeper) | idem | VERIFIED |
+| Installer NSIS Windows / paket macOS / AppImage Linux nyata | belum dibangun | **NOT VERIFIED** |
+| Notarisasi & tanda tangan kode macOS/Windows | belum ada sertifikat | **NOT VERIFIED** |
+| Updater (INS-*) otomatis | belum diimplementasikan | DEFERRED |
+| Uji di mesin Windows/macOS asli | tidak tersedia | **NOT VERIFIED** |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash

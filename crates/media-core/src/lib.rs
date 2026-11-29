@@ -15,6 +15,7 @@ pub mod compliance;
 pub mod db;
 pub mod encode;
 pub mod ffmpeg_gate;
+pub mod install;
 pub mod keychain;
 pub mod packs;
 pub mod pricing;
