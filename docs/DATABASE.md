@@ -1,6 +1,6 @@
 # DATABASE.md — Skema Database
-**Versi:** 1.2 · **Tanggal:** 2026-11-29 · **Turunan dari:** [PRD.md](PRD.md) v1.1 · [DECISIONS.md](DECISIONS.md)
-**Kebenaran eksekusi:** [`db/schema.sql`](../db/schema.sql) (DDL, 37 tabel + 2 view) dan [`db/seed.sql`](../db/seed.sql)
+**Versi:** 1.4 · **Tanggal:** 2026-11-29 · **Turunan dari:** [PRD.md](PRD.md) v1.1 · [DECISIONS.md](DECISIONS.md)
+**Kebenaran eksekusi:** [`db/schema.sql`](../db/schema.sql) (DDL, 51 tabel + 2 view) dan [`db/seed.sql`](../db/seed.sql)
 
 > Dokumen ini menjelaskan **mengapa** skema berbentuk demikian. Bila dokumen dan `schema.sql` berbeda, `schema.sql` yang menang dan dokumen wajib diperbaiki.
 
@@ -9,7 +9,7 @@
 Dijalankan pada SQLite 3.53.1 (host dev), hari ini:
 
 ```
-SCHEMA OK — 39 objek (37 tabel + 2 view)
+SCHEMA OK — 53 objek (51 tabel + 2 view)
 SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 track musik
 9/9 constraint test lulus:
   PASS shopee max_ai_level=1      PASS reject bad provider kind
@@ -20,6 +20,11 @@ SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 
 7/7 uji library (v1.2): recipe insert · unique name · version unique ·
   recipe delete → project.recipe_id NULL · script delete cascades versions ·
   usage insert · status enum
+11/11 uji paket (v1.3): dua versi · versi unik · kind enum · klaim komunitas ·
+  install pinned · project lock menahan versi lama · revoke tak menghapus proyek ·
+  log update · fork lokal · cascade pack_version · lock proyek tetap
+5/5 uji adaptif (v1.4): metrik unavailable tercatat · α parsial saat n<k ·
+  enum variabel eksperimen · revisi berstatus proposed · hapus proyek tidak menghapus eksperimen
 ```
 
 *Catatan jujur:* ini verifikasi di **SQLite host Linux**, bukan di dalam build Tauri. Paritas SQLite desktop (bundled `rusqlite`) wajib diuji ulang di CI per OS (lihat QA.md).
@@ -94,7 +99,33 @@ SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 
 
 Tautan: `project.recipe_id` → `pipeline_recipe(id) ON DELETE SET NULL` — menghapus resep **tidak** menghapus proyek yang pernah memakainya.
 
-### 3.6 Biaya, musik, 3D/MCP, audit
+### 3.6 Paket berversi (FR-13)
+
+| Tabel | Kunci | Kolom penting | Aturan |
+|---|---|---|---|
+| `pack` | `id` (`vendor/name`) | `kind` ∈ skill/recipe/playbook, `origin` ∈ bundled/remote/user | identitas paket lintas versi |
+| `pack_version` | id + UNIQUE(`pack_id`,`version`) | `version` (semver), `channel`, `manifest_json`, `content_hash`, `confidence`, `effective_date`, `checked_date`, `revoked_at` | immutable setelah terpasang; revokasi ditandai |
+| `pack_source` | autoincrement | `version_id`, `url`, `source_date`, `source_type`, `community_claim` | setiap klaim algoritma wajib punya sumber |
+| `pack_install` | UNIQUE(`pack_id`) | `version`, `channel`, `is_pinned`, `auto_check` | satu versi aktif per paket per instalasi |
+| `pack_fork` | `id` | `pack_id`, `base_version`, `dir_path` | fork lokal pengguna |
+| `project_pack_lock` | PK(`project_id`,`pack_id`) | `version`, `content_hash` | menjaga hasil render reprodusibel |
+| `pack_update_log` | autoincrement | `action` ∈ install/update/rollback/revoke/fork/uninstall | audit |
+
+Catatan: `project_pack_lock.pack_id` **bukan** FK ke `pack`, supaya menghapus paket tidak menghapus catatan lock proyek (terbukti pada uji).
+
+### 3.7 Loop adaptif (FR-14)
+
+| Tabel | Kunci | Kolom penting | Aturan |
+|---|---|---|---|
+| `channel_account` | UNIQUE(`workspace_id`,`platform`,`handle`) | `metric_sources` (`api`/`csv`/`manual`) | akun per workspace |
+| `experiment` | `id` | `variable`, `hypothesis`, `primary_metric`, `min_sample`, `status` (planned/running/insufficient_data/decided/abandoned), `decision_json` | satu variabel per eksperimen |
+| `experiment_arm` | UNIQUE(`experiment_id`,`arm_key`) | `variant_id`, `pack_ref` | kontrol + 2–3 varian |
+| `metric_import` | `id` | `source` ∈ api/csv/manual, `rows_imported`, `rows_skipped` | jejak impor, termasuk baris gagal |
+| `video_metric` | `id` | `views`, `view_3s_rate`, `avg_pct_viewed`, `avg_watch_s`, `ctr`, `clicks`, `conversions`, **`unavailable_json`**, `source` | metrik tak dilaporkan dibiarkan NULL, tidak ditebak |
+| `framework_evidence` | `id` | `scope_type` workspace/account, `signal`, `sample_n`, `alpha`, `confidence` | input bobot adaptif |
+| `framework_revision` | `id` | `pack_id`, `from_version`, `to_version`, `change_json`, `evidence_json`, `status` proposed/approved/rejected/rolled_back | hanya usulan sampai disetujui |
+
+### 3.8 Biaya, musik, 3D/MCP, audit
 
 | Tabel | Kunci | Kolom penting | Aturan |
 |---|---|---|---|

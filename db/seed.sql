@@ -108,4 +108,53 @@ INSERT INTO script_library_version (id, library_id, version, content_json, conte
   ('slibv_example_short_1','slib_example_short',1,
    '{"scenes":[{"i":1,"role":"hook","t":3,"vo":"Kopi kamu pahit? Bukan bijinya."}]}','sha256:example','seed');
 
+
+-- --------------------------------------------- packs: skill + resep + playbook
+INSERT INTO pack (id, kind, display_name, description, origin) VALUES
+  ('video-studio/hook-lab','skill','Hook Lab','3 varian hook 3 lapis','bundled'),
+  ('video-studio/script-shopee','skill','Script Shopee','Struktur demo produk nyata','bundled'),
+  ('video-studio/visual-prompt','skill','Visual Prompt','Prompt visual 7 bagian + anchor','bundled'),
+  ('video-studio/shopee-demo-30s','recipe','Shopee 30s Demo','Resep kategori Shopee','bundled'),
+  ('video-studio/tiktok-fyp','playbook','TikTok FYP','Sinyal distribusi TikTok','bundled'),
+  ('video-studio/yt-shorts','playbook','YouTube Shorts','Sinyal resmi Shorts (tanpa bobot)','bundled'),
+  ('video-studio/yt-long','playbook','YouTube Long','Retensi long-form','bundled'),
+  ('video-studio/shopee-video','playbook','Shopee Video','Sinyal Shopee Video','bundled');
+
+INSERT INTO pack_version (id, pack_id, version, channel, manifest_json, content_hash, confidence, effective_date, checked_date) VALUES
+  ('pv_hook_lab_120','video-studio/hook-lab','1.2.0','bundled','{"task":"script","outputs":["variants[]","chosen"]}','sha256:pv_hook_lab_120','medium','2026-11-01','2026-11-29'),
+  ('pv_script_shopee_110','video-studio/script-shopee','1.1.0','bundled','{"task":"script","guards":["aiLevel<=1","requiredShots"]}','sha256:pv_script_shopee_110','medium','2026-11-06','2026-11-29'),
+  ('pv_visual_prompt_100','video-studio/visual-prompt','1.0.0','bundled','{"task":"image"}','sha256:pv_visual_prompt_100','high','2026-11-01','2026-11-29'),
+  ('pv_shopee_demo_110','video-studio/shopee-demo-30s','1.1.0','bundled','{"category":"shopee_affiliate"}','sha256:pv_shopee_demo_110','medium','2026-11-06','2026-11-29'),
+  ('pv_tiktok_2026_11','video-studio/tiktok-fyp','2026.11.1','bundled',
+   '{"signals":[{"id":"completion","weight":0.35},{"id":"rewatch","weight":0.20},{"id":"save","weight":0.15},{"id":"share","weight":0.15},{"id":"comment","weight":0.10},{"id":"first_frame","weight":0.05}],"hardRules":[{"id":"hook_window","maxSec":1.2}],"softRules":[{"id":"ideal_length","minSec":45,"maxSec":90}]}',
+   'sha256:pv_tiktok_2026_11','medium','2026-11-01','2026-11-29'),
+  ('pv_yt_shorts_2026_11','video-studio/yt-shorts','2026.11.1','bundled',
+   '{"signals":[{"id":"chose_to_view","weight":"unpublished"},{"id":"avg_view_duration","weight":"unpublished"},{"id":"avg_pct_viewed","weight":"unpublished"},{"id":"likes","weight":"unpublished"},{"id":"post_watch_survey","weight":"unpublished"}],"hardRules":[],"note":"YouTube tidak mempublikasikan bobot"}',
+   'sha256:pv_yt_shorts_2026_11','high','2026-11-01','2026-11-29'),
+  ('pv_yt_long_2026_11','video-studio/yt-long','2026.11.1','bundled',
+   '{"hardRules":[{"id":"hook_complete_by_s","value":30},{"id":"rehook_at_s","value":[120,180]},{"id":"pattern_interrupt_max_s","value":90},{"id":"chapter_len_min","value":[120,240]}],"retentionTargets":{"1-3":60,"3-5":50,"5-10":45,"10-20":40,"20-60":35}}',
+   'sha256:pv_yt_long_2026_11','medium','2026-11-01','2026-11-29'),
+  ('pv_shopee_video_2026_11','video-studio/shopee-video','2026.11.1','bundled',
+   '{"hardRules":[{"id":"hook_window","maxSec":3},{"id":"dynamic_min_s","value":3},{"id":"max_ai_level","value":1}],"softRules":[{"id":"cta_after_aha","value":true}],"note":"Algoritma Shopee tidak dipublikasikan; ini prior dari laporan kreator"}',
+   'sha256:pv_shopee_video_2026_11','low','2026-11-01','2026-11-29');
+
+INSERT INTO pack_source (version_id, url, source_date, source_type, community_claim) VALUES
+  ('pv_tiktok_2026_11','https://github.com/sergebulaev/tiktok-skills/blob/main/references/hook-formulas.md','2026-11-01','creator_report',1),
+  ('pv_tiktok_2026_11','https://www.vidau.ai/newblog/tiktok-shop-affiliate-program-2026/','2026-10-15','data_analysis',1),
+  ('pv_yt_shorts_2026_11','https://support.google.com/youtube/answer/9315727','2026-11-01','official',0),
+  ('pv_yt_shorts_2026_11','https://outlierkit.com/resources/youtube-shorts-algorithm/','2026-11-10','staff',0),
+  ('pv_yt_long_2026_11','https://github.com/aicodedecode/awesome-muse-skills/blob/main/skills-imported/long-form-video/SKILL.md','2026-10-01','community',1),
+  ('pv_yt_long_2026_11','https://allin1panel.com/testing-youtube-chapters-on-50-videos/','2026-09-20','data_analysis',0),
+  ('pv_shopee_video_2026_11','https://sitemas.com/blog/strategi-shopee-video-affiliate','2026-10-05','creator_report',1);
+
+INSERT INTO pack_install (id, pack_id, version, channel, is_pinned, auto_check) VALUES
+  ('inst_hook_lab','video-studio/hook-lab','1.2.0','bundled',0,1),
+  ('inst_script_shopee','video-studio/script-shopee','1.1.0','bundled',0,1),
+  ('inst_visual_prompt','video-studio/visual-prompt','1.0.0','bundled',0,1),
+  ('inst_shopee_demo','video-studio/shopee-demo-30s','1.1.0','bundled',0,1),
+  ('inst_tiktok_fyp','video-studio/tiktok-fyp','2026.11.1','bundled',0,1),
+  ('inst_yt_shorts','video-studio/yt-shorts','2026.11.1','bundled',0,1),
+  ('inst_yt_long','video-studio/yt-long','2026.11.1','bundled',0,1),
+  ('inst_shopee_video','video-studio/shopee-video','2026.11.1','bundled',0,1);
+
 INSERT INTO schema_migrations (version, name) VALUES (1, 'initial-schema');

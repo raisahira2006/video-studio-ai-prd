@@ -50,6 +50,8 @@ Pembuat konten menggunakan **5–8 alat** untuk satu video: LLM untuk script, TT
 - Workspace multi-brand, varian delivery per platform.
 - Klien MCP (Blender, three.js) + MCP server eksposur.
 - **Library reusable**: resep flow produksi & script siap pakai (simpan, pakai ulang, edit, hapus).
+- **Paket berversi**: skill, resep, dan **playbook algoritma** yang dapat diperbarui, difork, ditambah, dipin, dan di-rollback tanpa rilis app.
+- **Loop adaptif**: impor metrik nyata → eksperimen satu variabel → usul revisi kerangka → setujui/rollback (kerangka berubah mengikuti lapangan).
 
 **Tidak termasuk v1.0**
 - Upload/auto-post ke platform (termasuk Shopee Video) — v1.2, menunggu API resmi.
@@ -252,6 +254,40 @@ Format: `ID | Kebutuhan | Kriteria penerimaan (terukur)`.
 - Script library menyimpan `content_json` (sumber kebenaran); `content_md` hanya tampilan.
 - Script yang dipakai ulang **wajib melalui approval lagi** (hash berbeda) — library tidak mewarisi approval.
 
+### FR-13 Paket yang Dapat Diperbarui & Ditambah
+
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-13.1 | Semua skill, resep, dan playbook algoritma disimpan sebagai **paket berversi** (`vendor/name@semver`) | Paket tampil di Library → Paket dengan versi, kanal, dan tanggal berlaku |
+| FR-13.2 | Perbarui paket dari kanal `stable`/`beta` | Pemeriksaan manual/terjadwal menampilkan daftar pembaruan; MINOR/PATCH sekali klik, MAJOR wajib konfirmasi diff kontrak |
+| FR-13.3 | **Tidak ada auto-update di latar** | Paket terpasang tidak berubah tanpa aksi pengguna; proyek menyimpan `lock` versi |
+| FR-13.4 | Ubah paket bawaan | Duplikat/fork menjadi `local`; upstream tetap utuh; ada diff "ambil pembaruan upstream" |
+| FR-13.5 | Tambah paket baru | UI "Paket baru" (playbook/skill/resep) atau impor folder/ZIP; validasi wajib sebelum aktif |
+| FR-13.6 | Tambah **playbook algoritma viral baru** | Form sinyal + bobot + sumber; wajib `source_url` & `source_date`; tanpa sumber primer ditandai `community_claim` |
+| FR-13.7 | Tingkat keyakinan terlihat | UI menampilkan `confidence` high/medium/low dan label "klaim komunitas" |
+| FR-13.8 | Rollback & revokasi | Kembali ke versi sebelumnya; paket dicabut tidak bisa dipakai baru tetapi tidak menghapus data proyek |
+| FR-13.9 | Lock per proyek | Render ulang memakai versi terkunci; perubahan versi menampilkan peringatan |
+| FR-13.10 | Offline penuh | Semua paket terpasang bisa dipakai tanpa jaringan |
+
+**Batas keras:** playbook **tidak** boleh mengubah aturan kepatuhan platform, `max_ai_level` kategori, atau melewati approval script.
+
+### FR-14 Kerangka Beradaptasi dengan Keadaan Lapangan
+
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-14.1 | Catat akun kanal per workspace (platform, handle, sumber metrik) | Akun tersimpan; satu proyek dapat ditautkan ke akun |
+| FR-14.2 | Impor metrik hasil nyata | Dua jalur: API (YouTube/IG/FB) dan impor CSV/manual (TikTok, Shopee Video, Shopee Affiliate) |
+| FR-14.3 | Tandai metrik yang tidak dilaporkan | Kolom kosong tetap kosong + masuk `unavailable_json`; tidak pernah ditebak |
+| FR-14.4 | Jalankan eksperimen satu variabel | 2–3 varian, hipotesis ditulis sebelum render, `min_sample` ditetapkan lebih dulu |
+| FR-14.5 | Tolak kesimpulan dari sampel kecil | `< 10` sampel → status `insufficient_data`, bobot tidak berubah |
+| FR-14.6 | Hitung bobot adaptif | `α = n/(n+k)`, `effective = prior×(1−α) + observed×α`; nilai α terlihat di UI |
+| FR-14.7 | Usulkan revisi kerangka | Sistem **hanya mengusulkan**: bobot, default hook, panjang ideal; aturan keras & kepatuhan tidak pernah otomatis |
+| FR-14.8 | Persetujuan revisi | Revisi berstatus `proposed` → `approved`/`rejected`; jejak evidence disimpan |
+| FR-14.9 | Rollback kerangka | Kembali ke versi paket sebelumnya; hasil lama tetap tersimpan |
+| FR-14.10 | Bandingkan dengan periode sebanding | Analisis memakai jendela waktu yang sama (mis. 7 hari) untuk menghindari musiman |
+
+**Batas keras:** `framework_revision` tidak boleh menyentuh ruleset kepatuhan, `max_ai_level`, atau approval script.
+
 ### FR-11 Ekspor & Variant
 | ID | Kebutuhan | Kriteria penerimaan |
 |---|---|---|
@@ -329,4 +365,6 @@ mcp.scene.run/asset.render
 5. Render dihentikan paksa lalu dilanjutkan tanpa kehilangan unit.
 6. Audit lisensi: `ffmpeg -version` LGPL, notis pihak ketiga lengkap.
 7. Dokumentasi turunan sinkron (tanpa nilai enum yang basi).
-8. Library: resep dapat dipakai pada proyek baru (model + template + langkah terisi); script library dapat disalin, diedit, dihapus, dan riwayat versinya ikut terhapus saat item dihapus.
+8. Paket: bisa menambah playbook algoritma baru (dengan sumber & confidence), memperbarui paket, rollback, dan render ulang dengan lock tanpa perubahan hasil.
+9. Adaptif: eksperimen dengan sampel < 10 ditolak jadi kesimpulan; revisi kerangka hanya berstatus `proposed` sampai disetujui; rollback mengembalikan perilaku semula.
+10. Library: resep dapat dipakai pada proyek baru (model + template + langkah terisi); script library dapat disalin, diedit, dihapus, dan riwayat versinya ikut terhapus saat item dihapus.

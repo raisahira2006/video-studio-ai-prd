@@ -164,6 +164,88 @@ Konvensi umum: semua payload JSON; waktu ISO-8601 UTC; uang `{amount: number, cu
 
 **Aturan:** `apply` selalu **menyalin**, tidak menautkan; script hasil salin berstatus `edited` sehingga approval wajib diulang (INV-08).
 
+### A.8 Paket (FR-13)
+
+```jsonc
+// pack.list
+{ "kind":"playbook" }
+→ [{ "id":"video-studio/tiktok-fyp","version":"2026.11.1","channel":"bundled",
+      "confidence":"medium","effectiveDate":"2026-11-01","pinned":false,"revoked":false }]
+
+// pack.checkUpdates
+{} → { "checkedAt":"…","updates":[{"id":"video-studio/hook-lab","from":"1.2.0","to":"1.3.0","bump":"minor"}] }
+
+// pack.update
+{ "id":"video-studio/hook-lab","to":"1.3.0","confirm":true } → { "ok":true,"rollbackTo":"1.2.0" }
+
+// pack.rollback
+{ "id":"video-studio/hook-lab","to":"1.2.0" } → { "ok":true }
+
+// pack.pin
+{ "id":"video-studio/tiktok-fyp","version":"2026.11.1","pinned":true } → { "ok":true }
+
+// pack.fork
+{ "id":"video-studio/shopee-video" } → { "forkPath":"packs/local/shopee-video","baseVersion":"2026.11.1" }
+
+// pack.create   (paket baru, termasuk playbook algoritma)
+{ "kind":"playbook","id":"video-studio/tiktok-fyp-q4","version":"2026.Q4.1",
+  "platform":"tiktok","region":"ID","effectiveDate":"2026-11-15",
+  "signals":[{"id":"completion","weight":0.4},{"id":"save","weight":0.2},{"id":"share","weight":0.2},{"id":"rewatch","weight":0.2}],
+  "hardRules":[{"id":"hook_window","maxSec":1.5}],
+  "sources":[{"url":"https://…","date":"2026-11-15","type":"creator_report","communityClaim":true}] }
+→ { "ok":true,"warnings":["bobot tanpa sumber resmi: ditandai klaim komunitas"] }
+
+// pack.evaluate
+{ "id":"video-studio/tiktok-fyp-q4","sampleScripts":["slib_01J","slib_02K"] }
+→ { "scores":[{"script":"slib_01J","before":74,"after":81}] }
+
+// project.packLock
+{ "projectId":"prj_01J" }
+→ [{ "packId":"video-studio/hook-lab","version":"1.2.0","contentHash":"sha256:…" }]
+```
+
+**Aturan:** `pack.update` menolak MAJOR tanpa `confirm`; `pack.checkUpdates` tidak pernah menerapkan pembaruan sendiri.
+
+### A.9 Adaptif: metrik & eksperimen (FR-14)
+
+```jsonc
+// account.add
+{ "workspaceId":"ws_01J","platform":"youtube","handle":"@kopi","metricSources":["api"] }
+→ { "accountId":"acc_01J" }
+
+// metric.importCsv    (TikTok / Shopee Video / Studio CSV)
+{ "accountId":"acc_01J","file":"/path/export.csv","mapping":{"views":"Views","view3s":"Stayed to watch","ctr":"Product CTR"} }
+→ { "importId":"imp_01J","rowsImported":42,"rowsSkipped":3,
+    "unavailable":["avg_pct_viewed"],"warnings":["3 baris tanpa video id dilewati"] }
+
+// metric.summary
+{ "variantId":"var_01J" }
+→ { "views":12000,"view3sRate":0.58,"avgPctViewed":null,
+    "unavailable":["avg_pct_viewed"],"source":"csv","measuredAt":"2026-11-28" }
+
+// experiment.create
+{ "projectId":"prj_01J","accountId":"acc_01J","variable":"hook_formula",
+  "hypothesis":"hook 'kesalahan umum' menahan lebih lama dari result-first",
+  "primaryMetric":"view_3s_rate","arms":["control","v1","v2"],"minSample":10000 }
+→ { "experimentId":"exp_01J","status":"running" }
+
+// experiment.evaluate
+{ "experimentId":"exp_01J" }
+→ { "status":"insufficient_data","perArm":[{"arm":"v2","n":12,"value":0.71}] }
+  | { "status":"decided","winner":"v2","delta":0.13,"confidence":"low","alpha":0.29 }
+
+// framework.propose
+{ "workspaceId":"ws_01J","experimentId":"exp_01J" }
+→ { "revisionId":"rev_01J","status":"proposed",
+    "change":{"before":{"defaultHook":"result_first"},"after":{"defaultHook":"common_mistake"}},
+    "evidence":[{"signal":"hook_formula:common_mistake","sampleN":12,"alpha":0.29}] }
+
+// framework.approve / framework.rollback
+{ "revisionId":"rev_01J" } → { "packRef":"video-studio/hook-lab@1.2.1+acme","status":"approved" }
+```
+
+**Aturan:** `experiment.evaluate` **menolak** `decided` bila `n < 10` per arm; `alpha` dihitung `n/(n+k)`; revisi tidak pernah menyentuh ruleset kepatuhan.
+
 ---
 
 ## B. Provider adapter contract
@@ -227,6 +309,12 @@ type ErrCode = 'Retryable'|'RateLimited'|'AuthFailed'|'InvalidRequest'|'Fatal';
 | `library.list` | `{itemType,workspaceId}` | `[{id,name,category,useCount}]` | tidak |
 | `library.apply` | `{itemType,itemId,projectId}` | `{applied}` / `{scriptId}` | tidak |
 | `library.delete` | `{itemType,itemId}` | `{deleted}` | **ya** |
+| `pack.list` / `pack.checkUpdates` | `{kind?}` | `[{id,version,confidence,revoked}]` | tidak |
+| `pack.update` / `pack.rollback` | `{id,to,confirm}` | `{ok}` | **ya** |
+| `pack.create` | manifest playbook | `{ok,warnings}` | **ya** |
+| `metric.importCsv` / `metric.summary` | `{accountId,file,mapping}` / `{variantId}` | `{rowsImported,unavailable}` | tidak |
+| `experiment.create/evaluate` | `{projectId,variable,hypothesis,…}` | `{status,winner,alpha}` | tidak |
+| `framework.approve/rollback` | `{revisionId}` | `{packRef,status}` | **ya** |
 
 Batasan: path hanya di bawah `library_root`; tool dengan konfirmasi menolak bila dipanggil tanpa `confirm: true`.
 

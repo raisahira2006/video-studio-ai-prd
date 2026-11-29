@@ -23,6 +23,8 @@ Setiap layar memuat: tujuan, elemen, validasi, state (loading/empty/error), dan 
 | S-14 | Cost Dashboard | FR-09 |
 | S-15 | 3D / Animation Panel | FR-10 |
 | S-16 | Library (resep & script) | FR-12 |
+| S-17 | Paket (skill, resep, playbook algoritma) | FR-13 |
+| S-18 | Adaptif: metrik, eksperimen, revisi kerangka | FR-14 |
 
 ---
 
@@ -118,6 +120,43 @@ Setiap layar memuat: tujuan, elemen, validasi, state (loading/empty/error), dan 
 - **State:** empty ("Belum ada resep — simpan proyek pertama"), loading skeleton, error baca DB.
 - **Pencarian:** nama + isi script; filter kategori, bahasa, tag, status.
 
+## S-17 Paket (skill, resep, playbook)
+
+- **Tujuan:** memperbarui/menambah perilaku produksi (termasuk algoritma viral terbaru) tanpa rilis aplikasi.
+- **Tab:** `Terpasang` · `Tersedia (pembaruan)` · `Playbook algoritma` · `Lokal`.
+- **Kolom tabel:** nama (`vendor/name`), jenis, versi aktif, kanal, `confidence`, tanggal berlaku, umur cek, status (pin/revoked).
+- **Aksi:** `Perbarui` (MINOR/PATCH), `Tinjau & perbarui` (MAJOR, tampil diff input/output), `Pin`, `Rollback`, `Fork & edit`, `Nonaktifkan`, `+ Paket baru`.
+- **Form Paket baru (playbook):**
+  1. platform + wilayah + tanggal berlaku;
+  2. daftar sinyal + bobot (boleh `unpublished`);
+  3. aturan keras/lembut;
+  4. sumber: URL + tanggal + jenis; centang "klaim komunitas" bila tanpa sumber primer;
+  5. uji pada 3 script contoh → tampil perubahan skor;
+  6. simpan sebagai `local@1.0.0`.
+- **Validasi:**
+  - `E_PACK_NO_SOURCE` — playbook tanpa `source_url`/`source_date` (kecuali ditandai klaim komunitas).
+  - `E_PACK_CONTRACT` — MAJOR tanpa konfirmasi diff.
+  - `E_PACK_REVOKED` — versi dicabut dipakai pada proyek baru.
+  - `E_PACK_CONFLICT` — ID/versi bentrok dengan paket bawaan.
+  - `E_PACK_EVAL` — eval tidak menunjukkan efek (semua skor sama).
+- **State:** offline → banner "pembaruan tersedia saat online"; paket dasar tetap bisa dipakai.
+- **Indikator di layar lain:** setiap hasil script/render menampilkan "versi dipakai" (mis. `hook-lab@1.2.0`), dan badge jika proyek terkunci pada versi lama.
+
+## S-18 Adaptif (metrik lapangan)
+
+- **Tujuan:** kerangka berubah karena data nyata, bukan asumsi.
+- **Tab:** `Akun kanal` · `Impor metrik` · `Eksperimen` · `Usulan revisi`.
+- **Impor:** pilih akun → sumber (API/CSV/manual) → petakan kolom → pratinjau baris gagal → impor. Kolom yang tidak ada ditandai `unavailable` (abu-abu, bukan 0).
+- **Eksperimen:** variabel tunggal, hipotesis wajib, `min_sample` wajib diisi sebelum dimulai; tabel varian menampilkan n, metrik primer, dan status.
+- **Usulan revisi:** kartu berisi "sebelum → sesudah", bukti (n, α, confidence), dan tombol **Setujui / Tolak / Lihat riwayat**.
+- **Validasi:**
+  - `E_EXP_SMALL_SAMPLE` — n < 10 per arm → status `insufficient_data`.
+  - `E_EXP_MULTI_VARIABLE` — lebih dari satu variabel diubah.
+  - `E_METRIC_UNMAPPED` — kolom wajib tidak dipetakan.
+  - `E_REV_FORBIDDEN` — usulan menyentuh ruleset kepatuhan / `max_ai_level` → ditolak sistem.
+- **State:** belum ada akun → CTA; impor kosong → pesan jelas; offline → impor manual tetap jalan.
+- **Transparansi:** setiap angka menampilkan sumber (`api/csv/manual`) dan tanggal ukur.
+
 ---
 
 ## Kode error terkumpul
@@ -139,3 +178,11 @@ Setiap layar memuat: tujuan, elemen, validasi, state (loading/empty/error), dan 
 | E_LIB_NAME_DUP | S-16 | Nama library sudah dipakai di workspace | Tawarkan nama alternatif |
 | E_LIB_INCOMPLETE | S-16 | Resep tanpa model/template lengkap | Isi dari workspace atau pilih manual |
 | E_LIB_IN_USE | S-16 | Hapus item yang masih dirujuk proyek aktif | Tawarkan arsipkan |
+| E_PACK_NO_SOURCE | S-17 | Playbook tanpa sumber | Minta URL+tanggal atau tandai klaim komunitas |
+| E_PACK_CONTRACT | S-17 | Perubahan MAJOR belum dikonfirmasi | Tampilkan diff |
+| E_PACK_REVOKED | S-17 | Versi dicabut | Tawarkan versi lain |
+| E_PACK_EVAL | S-17 | Eval tidak menunjukkan efek | Wajibkan kasus naik/turun |
+| E_EXP_SMALL_SAMPLE | S-18 | Sampel < 10 per varian | Tandai belum cukup data |
+| E_EXP_MULTI_VARIABLE | S-18 | Lebih dari satu variabel | Minta pecah eksperimen |
+| E_METRIC_UNMAPPED | S-18 | Kolom wajib tidak dipetakan | Kembali ke pemetaan |
+| E_REV_FORBIDDEN | S-18 | Revisi menyentuh aturan kepatuhan | Ditolak sistem |

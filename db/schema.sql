@@ -269,6 +269,7 @@ CREATE TABLE IF NOT EXISTS project (
   product_id     TEXT REFERENCES product(id) ON DELETE SET NULL,
   template_id    TEXT REFERENCES template(id) ON DELETE SET NULL,
   recipe_id      TEXT REFERENCES pipeline_recipe(id) ON DELETE SET NULL,
+  pack_ref       TEXT,                           -- 'video-studio/shopee-demo-30s@1.1.0'
   pipeline_stage TEXT NOT NULL DEFAULT 'idea' CHECK (pipeline_stage IN
                    ('idea','script','assets','template','review','render','done','archived')),
   ai_level       INTEGER NOT NULL DEFAULT 0 CHECK (ai_level BETWEEN 0 AND 2),
@@ -527,6 +528,186 @@ CREATE TABLE IF NOT EXISTS library_usage (
   used_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS ix_libusage_item ON library_usage(item_type, item_id);
+
+-- --------------------------------------------------------------- packs
+-- Paket bisa diperbarui/ditambah tanpa rilis app (FR-13, ADR-018)
+CREATE TABLE IF NOT EXISTS pack (
+  id             TEXT PRIMARY KEY,               -- 'video-studio/hook-lab'
+  kind           TEXT NOT NULL CHECK (kind IN ('skill','recipe','playbook')),
+  display_name   TEXT NOT NULL,
+  description    TEXT,
+  origin         TEXT NOT NULL DEFAULT 'bundled' CHECK (origin IN ('bundled','remote','user')),
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS pack_version (
+  id             TEXT PRIMARY KEY,
+  pack_id        TEXT NOT NULL REFERENCES pack(id) ON DELETE CASCADE,
+  version        TEXT NOT NULL,                  -- semver
+  channel        TEXT NOT NULL DEFAULT 'bundled' CHECK (channel IN ('bundled','stable','beta','local')),
+  manifest_json  TEXT NOT NULL,
+  content_hash   TEXT NOT NULL,
+  confidence     TEXT CHECK (confidence IN ('high','medium','low')),
+  effective_date TEXT,
+  checked_date   TEXT,
+  revoked_at     TEXT,
+  installed_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (pack_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS pack_source (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  version_id     TEXT NOT NULL REFERENCES pack_version(id) ON DELETE CASCADE,
+  url            TEXT NOT NULL,
+  source_date    TEXT,
+  source_type    TEXT CHECK (source_type IN ('official','staff','data_analysis','creator_report','community')),
+  community_claim INTEGER NOT NULL DEFAULT 0 CHECK (community_claim IN (0,1))
+);
+
+CREATE TABLE IF NOT EXISTS pack_install (
+  id             TEXT PRIMARY KEY,
+  pack_id        TEXT NOT NULL REFERENCES pack(id) ON DELETE CASCADE,
+  version        TEXT NOT NULL,
+  channel        TEXT NOT NULL,
+  is_pinned      INTEGER NOT NULL DEFAULT 0 CHECK (is_pinned IN (0,1)),
+  auto_check     INTEGER NOT NULL DEFAULT 1 CHECK (auto_check IN (0,1)),
+  installed_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (pack_id)
+);
+
+-- fork lokal pengguna atas paket (juga dipakai coretan paket baru)
+CREATE TABLE IF NOT EXISTS pack_fork (
+  id             TEXT PRIMARY KEY,
+  pack_id        TEXT NOT NULL REFERENCES pack(id) ON DELETE CASCADE,
+  base_version   TEXT,
+  dir_path       TEXT NOT NULL,
+  note           TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+-- lock per proyek: hasil render reprodusibel walau paket diperbarui
+CREATE TABLE IF NOT EXISTS project_pack_lock (
+  project_id     TEXT NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+  pack_id        TEXT NOT NULL,
+  version        TEXT NOT NULL,
+  content_hash   TEXT NOT NULL,
+  locked_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (project_id, pack_id)
+);
+
+CREATE TABLE IF NOT EXISTS pack_update_log (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  pack_id        TEXT NOT NULL,
+  from_version   TEXT,
+  to_version     TEXT,
+  action         TEXT NOT NULL CHECK (action IN ('install','update','rollback','revoke','fork','uninstall')),
+  at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  detail_json    TEXT NOT NULL DEFAULT '{}'
+);
+
+-- ------------------------------------------------------ adaptive feedback
+-- Loop umpan balik: hasil nyata merevisi kerangka (FR-14, ADAPTIVE.md)
+CREATE TABLE IF NOT EXISTS channel_account (
+  id             TEXT PRIMARY KEY,
+  workspace_id   TEXT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE,
+  platform       TEXT NOT NULL CHECK (platform IN ('youtube','tiktok','instagram','facebook','shopee_video','local')),
+  handle         TEXT,
+  region         TEXT,
+  metric_sources TEXT NOT NULL DEFAULT '[]',     -- ["api","csv","manual"]
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (workspace_id, platform, handle)
+);
+
+CREATE TABLE IF NOT EXISTS experiment (
+  id             TEXT PRIMARY KEY,
+  project_id     TEXT REFERENCES project(id) ON DELETE SET NULL,
+  workspace_id   TEXT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE,
+  account_id     TEXT REFERENCES channel_account(id) ON DELETE SET NULL,
+  variable       TEXT NOT NULL CHECK (variable IN
+                   ('hook_formula','length','cta_style','caption_style','first_frame','voice','music')),
+  hypothesis     TEXT NOT NULL,
+  primary_metric TEXT NOT NULL,                  -- view_3s_rate | avg_pct_viewed | ctr | conversions
+  min_sample     INTEGER NOT NULL DEFAULT 10000,
+  status         TEXT NOT NULL DEFAULT 'running' CHECK (status IN
+                   ('planned','running','insufficient_data','decided','abandoned')),
+  decision_json  TEXT,                           -- {winner, delta, confidence}
+  started_at     TEXT,
+  decided_at     TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS ix_exp_status ON experiment(workspace_id, status);
+
+CREATE TABLE IF NOT EXISTS experiment_arm (
+  id             TEXT PRIMARY KEY,
+  experiment_id  TEXT NOT NULL REFERENCES experiment(id) ON DELETE CASCADE,
+  arm_key        TEXT NOT NULL,                  -- 'control' | 'v1' | 'v2'
+  variant_id     TEXT REFERENCES project_variant(id) ON DELETE SET NULL,
+  pack_ref       TEXT,
+  UNIQUE (experiment_id, arm_key)
+);
+
+CREATE TABLE IF NOT EXISTS metric_import (
+  id             TEXT PRIMARY KEY,
+  account_id     TEXT REFERENCES channel_account(id) ON DELETE SET NULL,
+  platform       TEXT NOT NULL,
+  source         TEXT NOT NULL CHECK (source IN ('api','csv','manual')),
+  file_path      TEXT,
+  rows_imported  INTEGER NOT NULL DEFAULT 0,
+  rows_skipped   INTEGER NOT NULL DEFAULT 0,
+  imported_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  notes          TEXT
+);
+
+CREATE TABLE IF NOT EXISTS video_metric (
+  id             TEXT PRIMARY KEY,
+  variant_id     TEXT REFERENCES project_variant(id) ON DELETE SET NULL,
+  arm_id         TEXT REFERENCES experiment_arm(id) ON DELETE SET NULL,
+  account_id     TEXT REFERENCES channel_account(id) ON DELETE SET NULL,
+  external_video_id TEXT,
+  measured_at    TEXT NOT NULL,
+  views          INTEGER,
+  view_3s_rate   REAL,
+  avg_pct_viewed REAL,
+  avg_watch_s    REAL,
+  likes          INTEGER,
+  comments       INTEGER,
+  shares         INTEGER,
+  saves          INTEGER,
+  ctr            REAL,
+  clicks         INTEGER,
+  conversions    INTEGER,
+  unavailable_json TEXT NOT NULL DEFAULT '[]',   -- metrik yang memang tidak dilaporkan
+  source         TEXT NOT NULL CHECK (source IN ('api','csv','manual')),
+  raw_json       TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS ix_metric_variant ON video_metric(variant_id, measured_at);
+
+CREATE TABLE IF NOT EXISTS framework_evidence (
+  id             TEXT PRIMARY KEY,
+  scope_type     TEXT NOT NULL CHECK (scope_type IN ('workspace','account')),
+  scope_id       TEXT NOT NULL,
+  signal         TEXT NOT NULL,                  -- 'hook_formula:common_mistake' | 'length:30-40'
+  sample_n       INTEGER NOT NULL,
+  observed_value REAL,
+  alpha          REAL NOT NULL,
+  confidence     TEXT NOT NULL CHECK (confidence IN ('high','medium','low')),
+  experiment_id  TEXT REFERENCES experiment(id) ON DELETE SET NULL,
+  computed_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS ix_evidence_scope ON framework_evidence(scope_type, scope_id, signal);
+
+CREATE TABLE IF NOT EXISTS framework_revision (
+  id             TEXT PRIMARY KEY,
+  workspace_id   TEXT REFERENCES workspace(id) ON DELETE CASCADE,
+  pack_id        TEXT NOT NULL,
+  from_version   TEXT,
+  to_version     TEXT NOT NULL,
+  change_json    TEXT NOT NULL,                  -- {before, after, reason}
+  evidence_json  TEXT NOT NULL DEFAULT '[]',
+  status         TEXT NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed','approved','rejected','rolled_back')),
+  approved_at    TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
 
 -- --------------------------------------------------------------- views
 CREATE VIEW IF NOT EXISTS v_project_cost AS
