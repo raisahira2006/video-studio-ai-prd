@@ -89,6 +89,9 @@ pub struct ProviderExecutor<'a, T: HttpTransport, P: StepPlanner> {
     pub library_root: PathBuf,
     /// Folder sementara untuk unduhan sebelum masuk library.
     pub staging: PathBuf,
+    /// Transport unduh media (provider sering mengembalikan URL, bukan byte).
+    /// `None` = URL dilaporkan sebagai `E_MEDIA_URL_PENDING` (perilaku lama).
+    pub downloader: Option<&'a dyn crate::media_download::DownloadTransport>,
     pub last_error: Option<ProviderError>,
     pub downloaded: Option<Vec<u8>>,
 }
@@ -167,9 +170,36 @@ impl<T: HttpTransport, P: StepPlanner> UnitExecutor for ProviderExecutor<'_, T, 
                 }
             }
             ProviderOutcome::Media { url: Some(u), .. } => {
-                // Unduhan dilakukan pemanggil (transport HTTP yang sama); di sini
-                // hanya dilaporkan agar tidak ada I/O jaringan tersembunyi.
-                UnitOutcome::Fatal(format!("E_MEDIA_URL_PENDING: unduh terpisah dari {u}"))
+                let Some(dl) = self.downloader else {
+                    return UnitOutcome::Fatal(format!(
+                        "E_MEDIA_URL_PENDING: unduh terpisah dari {u}"
+                    ));
+                };
+                match crate::media_download::download_to_asset(
+                    dl,
+                    self.conn,
+                    &self.library_root,
+                    &self.staging,
+                    &u,
+                    None,
+                    "ai_generated",
+                ) {
+                    Ok(d) => UnitOutcome::Done {
+                        output_asset_id: Some(d.asset_id),
+                        cost_usd: 0.0,
+                    },
+                    Err(e) => {
+                        // Kegagalan jaringan layak dicoba lagi; pelanggaran
+                        // kebijakan (skema/tipe/ukuran) tidak.
+                        let msg = format!("unduhan media: {e}");
+                        match e {
+                            crate::media_download::MediaError::Download(_) => {
+                                UnitOutcome::Retryable(msg)
+                            }
+                            _ => UnitOutcome::Fatal(msg),
+                        }
+                    }
+                }
             }
             ProviderOutcome::Media { .. } => {
                 UnitOutcome::Fatal("provider tidak mengembalikan media".into())

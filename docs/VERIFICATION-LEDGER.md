@@ -202,7 +202,8 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | UI: papan kanban + wizard dalam webview (klik nyata) | build TS lulus; interaksi belum diuji otomatis | **PARTIAL** |
 | Eksekutor produksi (provider → asset) | `executor_s13` 8/8 (HttpTransport diinjeksi) | VERIFIED (linux) |
 | Provider AI sungguhan (kunci nyata, jaringan) | tidak dipanggil — butuh kunci pengguna & biaya | **NOT VERIFIED** |
-| Unduh media via URL provider | dilaporkan `E_MEDIA_URL_PENDING`, belum diunduh | DEFERRED |
+| Unduh media via URL provider | `media_download_s` 11/11 + `executor_s13` 10/10 | VERIFIED (linux) |
+| Transport HTTP nyata (ureq) ke jaringan sungguhan | dibangun; tidak dipanggil ke host nyata di uji | **NOT VERIFIED** |
 
 ### Library, ekspor, dan rollback kerangka
 

@@ -272,6 +272,7 @@ fn successful_call_produces_content_addressed_asset() {
         staging: dir.join("staging"),
         last_error: None,
         downloaded: None,
+        downloader: None,
     };
 
     let unit_ref = UnitRef {
@@ -350,6 +351,7 @@ fn transient_error_is_reported_as_retryable() {
         staging: dir.join("staging"),
         last_error: None,
         downloaded: None,
+        downloader: None,
     };
     // Bungkus untuk merekam outcome tiap unit: tanpa ini kita menebak.
     struct Trace<'a, T: HttpTransport, P: StepPlanner> {
@@ -415,6 +417,7 @@ fn rate_limit_surfaces_retry_after_via_error() {
         staging: dir.join("staging"),
         last_error: None,
         downloaded: None,
+        downloader: None,
     };
     // Satu unit saja: dengan dua unit, `last_error` terakhir milik unit sukses
     // (None) — itulah yang dulu menyesatkan asersi ini.
@@ -473,6 +476,7 @@ fn unit_without_provider_is_skipped_not_failed() {
         staging: dir.join("staging"),
         last_error: None,
         downloaded: None,
+        downloader: None,
     };
     let st = render_queue::run_job(&mut conn, "j2", &mut exec, &RunControl::default()).unwrap();
     // Seluruh job tidak menghasilkan artefak → failed (E_NO_OUTPUT dari S5-B),
@@ -505,6 +509,7 @@ fn malformed_provider_response_is_fatal_not_retried() {
         staging: dir.join("staging"),
         last_error: None,
         downloaded: None,
+        downloader: None,
     };
     let st = render_queue::run_job(&mut conn, "j1", &mut exec, &RunControl::default()).unwrap();
     assert_eq!(st, queue::JobState::Failed);
@@ -566,7 +571,195 @@ fn executor_error_kind_is_reported_for_missing_library_permission() {
         staging: blocker.join("staging"),
         last_error: None,
         downloaded: None,
+        downloader: None,
     };
     let st = render_queue::run_job(&mut conn, "j1", &mut exec, &RunControl::default()).unwrap();
     assert_eq!(st, queue::JobState::Failed);
+}
+
+// ------------------------------------------------ unduh media URL provider
+
+/// Provider yang mengembalikan URL (bukan byte) — pola umum API video AI.
+struct UrlPlanner;
+
+impl StepPlanner for UrlPlanner {
+    fn plan(&self, _unit: &UnitRef) -> Option<CapabilityRequest> {
+        Some(CapabilityRequest {
+            model_key: "m".into(),
+            task: "video".into(),
+            payload: serde_json::json!({}),
+        })
+    }
+    fn parse(&self, _u: &UnitRef, body: &serde_json::Value) -> Result<ProviderOutcome, String> {
+        let url = body
+            .get("url")
+            .and_then(|v| v.as_str())
+            .ok_or("url tidak ada")?;
+        Ok(ProviderOutcome::Media {
+            url: Some(url.to_string()),
+            bytes: None,
+            content_type: None,
+        })
+    }
+    fn ext_for(&self, _u: &UnitRef, _o: &ProviderOutcome) -> String {
+        "mp4".into()
+    }
+}
+
+struct StubDownload {
+    data: Vec<u8>,
+    ct: &'static str,
+    fail: bool,
+}
+
+impl media_core::media_download::DownloadTransport for StubDownload {
+    fn get(
+        &self,
+        _url: &str,
+    ) -> Result<Box<dyn media_core::media_download::DownloadStream>, String> {
+        if self.fail {
+            return Err("koneksi putus".into());
+        }
+        struct S {
+            meta: media_core::media_download::StreamMeta,
+            data: Vec<u8>,
+            pos: usize,
+        }
+        impl media_core::media_download::DownloadStream for S {
+            fn meta(&self) -> &media_core::media_download::StreamMeta {
+                &self.meta
+            }
+            fn read(&mut self, buf: &mut [u8]) -> Result<usize, String> {
+                let n = (self.data.len() - self.pos).min(buf.len());
+                buf[..n].copy_from_slice(&self.data[self.pos..self.pos + n]);
+                self.pos += n;
+                Ok(n)
+            }
+        }
+        Ok(Box::new(S {
+            meta: media_core::media_download::StreamMeta {
+                status: 200,
+                content_type: Some(self.ct.into()),
+                content_length: Some(self.data.len() as u64),
+                location: None,
+            },
+            data: self.data.clone(),
+            pos: 0,
+        }))
+    }
+}
+
+fn url_provider_job(conn: &mut rusqlite::Connection) -> String {
+    seed_provider(conn);
+    queue::create_job(
+        conn,
+        "jurl",
+        "p",
+        None,
+        "h",
+        None,
+        &[NewUnit {
+            shot_id: "s0".into(),
+            kind: "video".into(),
+            provider_id: Some("prov_test".into()),
+            model_id: Some("m_test".into()),
+            prompt: "x".into(),
+        }],
+    )
+    .unwrap()
+    .remove(0)
+}
+
+#[test]
+fn provider_url_is_downloaded_and_stored_as_asset() {
+    let (mut conn, dir) = setup("url");
+    url_provider_job(&mut conn);
+    let transport = Recorder {
+        responses: RefCell::new(vec![Ok((
+            200,
+            br#"{"url":"https://cdn.test/v.mp4"}"#.to_vec(),
+            None,
+        ))]),
+        requests: RefCell::new(vec![]),
+    };
+    let mirror = rusqlite::Connection::open(dir.join("app.db")).unwrap();
+    let planner = UrlPlanner;
+    let cfg = config();
+    let dl = StubDownload {
+        data: b"byte-media".to_vec(),
+        ct: "video/mp4",
+        fail: false,
+    };
+    let mut exec = ProviderExecutor {
+        conn: &mirror,
+        transport: &transport,
+        config: &cfg,
+        secret: "k",
+        planner: &planner,
+        library_root: dir.join("library"),
+        staging: dir.join("staging"),
+        last_error: None,
+        downloaded: None,
+        downloader: Some(&dl),
+    };
+    let st = render_queue::run_job(&mut conn, "jurl", &mut exec, &RunControl::default()).unwrap();
+    assert_eq!(
+        st,
+        queue::JobState::Completed,
+        "URL provider harus terunduh & menjadi asset"
+    );
+    let (kind, bytes): (String, i64) = conn
+        .query_row("SELECT kind, bytes FROM asset LIMIT 1", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(kind, "video");
+    assert_eq!(bytes, 10);
+}
+
+#[test]
+fn download_network_failure_is_retryable() {
+    let (mut conn, dir) = setup("urlfail");
+    url_provider_job(&mut conn);
+    let transport = Recorder {
+        responses: RefCell::new(vec![Ok((
+            200,
+            br#"{"url":"https://cdn.test/v.mp4"}"#.to_vec(),
+            None,
+        ))]),
+        requests: RefCell::new(vec![]),
+    };
+    let mirror = rusqlite::Connection::open(dir.join("app.db")).unwrap();
+    let planner = UrlPlanner;
+    let cfg = config();
+    let dl = StubDownload {
+        data: vec![],
+        ct: "video/mp4",
+        fail: true,
+    };
+    let mut exec = ProviderExecutor {
+        conn: &mirror,
+        transport: &transport,
+        config: &cfg,
+        secret: "k",
+        planner: &planner,
+        library_root: dir.join("library"),
+        staging: dir.join("staging"),
+        last_error: None,
+        downloaded: None,
+        downloader: Some(&dl),
+    };
+    let u = UnitRef {
+        id: "u".into(),
+        job_id: "jurl".into(),
+        shot_id: "s0".into(),
+        kind: "video".into(),
+        attempts: 0,
+        model_id: Some("m_test".into()),
+    };
+    let out = UnitExecutor::run(&mut exec, &u);
+    assert!(
+        format!("{out:?}").contains("Retryable"),
+        "gangguan jaringan harus Retryable: {out:?}"
+    );
 }
