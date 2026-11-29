@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Kemampuan jendela utama: IPC inti saja. Tidak ada fs/shell/network dari webview — semua akses lewat command Rust (TRD §2, NFR-06).",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}

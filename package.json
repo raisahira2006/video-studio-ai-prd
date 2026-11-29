@@ -1,0 +1,20 @@
+{
+  "name": "video-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Monorepo Video Studio (ADR-002): shell Tauri, media-core Rust, contracts TS, renderer Node.",
+  "workspaces": [
+    "apps/desktop",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @videostudio/desktop",
+    "build": "npm run build -w @videostudio/desktop",
+    "typecheck": "npm run typecheck -w @videostudio/desktop && npm run build -w @videostudio/contracts",
+    "test": "npm test -w @videostudio/contracts",
+    "tauri": "npm run tauri -w @videostudio/desktop --"
+  }
+}

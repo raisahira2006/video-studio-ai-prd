@@ -1,26 +1,73 @@
 # Workflow GitHub Actions untuk repo ini.
 #
-# Lokasi aslinya `.github/workflows/verify.yml`. Dipindahkan ke sini karena token
-# push yang dipakai belum punya scope `workflow` (GitHub menolak menulis file di
-# `.github/workflows/` tanpa scope itu).
+# **Kenapa file ini ada di docs/ci/ dan bukan di .github/workflows/:**
+# token OAuth yang dipakai untuk push tidak punya scope `workflow`, sehingga
+# GitHub menolak setiap push yang membuat/mengubah file di `.github/workflows/`
+# (diverifikasi: `git push` ditolak dengan "refusing to allow an OAuth App to
+# create or update workflow ... without `workflow` scope").
 #
-# Mengaktifkannya (salah satu):
-#   a) `gh auth refresh -h github.com -s workflow` lalu:
-#      mkdir -p .github/workflows && git mv docs/ci/verify.yml .github/workflows/verify.yml
-#   b) Tambahkan file yang sama lewat UI GitHub (Add file -> Create new file),
-#      path: .github/workflows/verify.yml
+# Mengaktifkan CI (salah satu, keduanya butuh akun pemilik repo):
+#   a) `gh auth refresh -h github.com -s workflow` lalu
+#      `mkdir -p .github/workflows && git mv docs/ci/verify.yml .github/workflows/verify.yml`
+#   b) Tambahkan file yang sama lewat UI GitHub (Add file → Create new file),
+#      path: `.github/workflows/verify.yml`.
 #
-# Tanpa CI, semua gerbang tetap bisa dijalankan lokal: `bash scripts/verify.sh`.
+# Sampai salah satu dilakukan, CI **belum pernah berjalan** dan tidak boleh
+# diklaim hijau. Semua gerbang ini tetap bisa dijalankan lokal: `bash scripts/verify.sh`.
 
+name: verify
 
 on:
   push:
     branches: [main]
   pull_request:
 
+# Minimal: hanya membaca kode.
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  docs-and-schema:
-    name: Skema, skill, traceability (${{ matrix.os }})
+  rust:
+    name: Rust tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: swatinem/rust-cache@v2
+
+      # Dependensi sistem Tauri 2 hanya di Linux (WebKitGTK).
+      - name: Dependensi sistem (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      # Uji tidak merender WebView → tidak butuh display.
+      - name: Rust workspace tests
+        run: cargo test --workspace --all-targets
+
+      - name: rustfmt check
+        run: cargo fmt --all -- --check
+
+      - name: clippy (deny warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  gates:
+    name: Gerbang repo & JS (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -33,8 +80,8 @@ jobs:
         with:
           python-version: '3.12'
 
-      # Paritas SQLite: skrip dijalankan di tiga OS, bukan hanya Linux host dev.
-      # Ini yang menutup catatan jujur di DATABASE.md §1 tentang "belum diuji di build desktop".
+      # Skema SQLite dijalankan di tiga OS, bukan hanya host dev Linux
+      # (menutup catatan DATABASE.md §1).
       - name: Skema & konformansi
         run: python3 db/tests/conformance.py
 
@@ -47,9 +94,19 @@ jobs:
       - name: Traceability FR -> QA
         run: python3 docs/tests/check_traceability.py
 
-      - name: Tautan & rujukan dokumen
+      - name: Tautan & referensi dokumen
         run: python3 docs/tests/check_links.py
 
-      - name: Laporan SQLite
-        if: matrix.os == 'ubuntu-latest'
-        run: python3 -c "import sqlite3; print('SQLite', sqlite3.sqlite_version)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install JS workspace
+        run: npm ci
+
+      - name: Kontrak IPC (vitest)
+        run: npm test
+
+      - name: Typecheck & build desktop
+        run: npm run build

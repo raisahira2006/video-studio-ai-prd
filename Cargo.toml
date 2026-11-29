@@ -1,0 +1,27 @@
+# Cargo workspace — ADR-002: satu monorepo, satu versi rilis.
+#
+# Hanya `crates/*` dan `apps/desktop/src-tauri` yang menjadi anggota. Direktori
+# `apps/renderer` (Node) dan `packages/*` (TS) bukan crate dan sengaja tidak
+# didaftarkan; menambah anggota baru = keputusan arsitektur, bukan kebiasaan.
+[workspace]
+resolver = "2"
+members = [
+  "crates/media-core",
+  "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+license = "Proprietary"
+
+[workspace.dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+
+[profile.dev]
+# Shell Tauri di build debug tidak butuh optimasi; ini menjaga `cargo build`,
+# `cargo test`, dan smoke test tetap cepat di mesin kelas kecil.
+opt-level = 0

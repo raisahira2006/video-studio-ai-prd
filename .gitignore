@@ -1,6 +1,17 @@
+# Berkas yang dihasilkan build/pengujian — jangan masuk repo.
 *.db
 *.db-wal
 *.db-shm
 .DS_Store
 node_modules/
 target/
+dist/
+# Tauri men-generate skema ACL saat build; bukan sumber, aman diabaikan.
+apps/desktop/src-tauri/gen/
+# Artefak FFmpeg hasil scripts/build-ffmpeg-lgpl.sh (tidak pernah masuk repo).
+build/
+*.log
+# Workflow CI belum bisa di-push: token OAuth tidak punya scope `workflow`.
+# Sumbernya tetap di docs/ci/verify.yml; aktifkan dengan gh auth refresh -s workflow.
+.github/
+

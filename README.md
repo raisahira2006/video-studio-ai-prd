@@ -35,7 +35,7 @@ Bukan kode aplikasi. Ini sumber kebenaran yang bisa langsung dipakai untuk imple
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Token, komponen, aksesibilitas |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Versi + metrik gerbang |
 | [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) | **Urutan slice S0–S12, mesin status, lapisan guard** — titik mulai untuk coding agent |
-| [`docs/adr/`](docs/adr/) | 20 ADR (satu keputusan per file; ADR-017..020 = library, paket, adaptif, cue-3D) |
+| [`docs/adr/`](docs/adr/) | 21 ADR (satu keputusan per file; ADR-017..020 = library, paket, adaptif, cue-3D; ADR-021 = mekanisme migrasi SQLite) |
 | [`db/schema.sql`](db/schema.sql) | DDL SQLite (57 tabel + 6 view + 8 trigger) — **dieksekusi uji otomatis**, termasuk view gerbang render |
 | [`db/seed.sql`](db/seed.sql) | Seed: provider, model, **34 rule kepatuhan**, 8 kategori, template, 24 requirement |
 | [`skills/`](skills/) | 9 SKILL.md + manifest: hook-lab, script-shopee, visual-prompt, **eng3d-brief, eng3d-script-chain, eng3d-visual-spec, eng3d-cue-timing, scene-precheck, ref-teardown** |

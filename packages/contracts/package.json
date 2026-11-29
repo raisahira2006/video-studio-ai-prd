@@ -1,0 +1,25 @@
+{
+  "name": "@videostudio/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sumber tunggal tipe & skema IPC (ADR-002). Zod -> tipe TS; Rust mencerminkan bentuk yang sama dan diuji di media-core.",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

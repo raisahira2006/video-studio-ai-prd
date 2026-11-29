@@ -1,0 +1,20 @@
+//! media-core — lapisan native Video Studio (TRD §6).
+//!
+//! Slice S0: bootstrap database (`db`). Slice S1: gate kepatuhan FFmpeg
+//! (`ffmpeg_gate`), probe (`probe`), encode frame → H.264 (`encode`).
+//!
+//! Aturan penting: **`db/schema.sql` dimuat apa adanya** (fingerprint SHA-256
+//! dihitung dari berkas itu sendiri). Tidak ada salinan DDL di dalam crate ini —
+//! salinan kedua akan melenceng dan itulah yang ingin dicegah (IMPLEMENTATION §5).
+
+pub mod db;
+pub mod encode;
+pub mod ffmpeg_gate;
+pub mod probe;
+
+pub use db::{DbError, DbStatus, MIGRATIONS, SCHEMA_BASELINE_VERSION};
+
+/// SHA-256 hex dari potongan bytes (satu implementasi untuk seluruh crate).
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    db::schema_fingerprint(bytes)
+}

@@ -1,0 +1,108 @@
+import { StrictMode, useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { invoke } from '@tauri-apps/api/core'
+import type { AppInfo as AppInfoT, DbStatusPayload } from '@videostudio/contracts'
+import { appInfo, dbStatus, isTauri } from './ipc'
+import './styles.css'
+
+/**
+ * S0 juga menampilkan **status fondasi**: DB terbuka, versi skema, integrity.
+ * Bukan fitur produk (slice S7 yang punya UI inti) — ini bukti bahwa shell,
+ * IPC, dan SQLite bekerja di mesin pengguna, dan banner kesalahan yang
+ * terlihat bila skema DB lebih baru dari aplikasi.
+ */
+function Foundation() {
+  const [db, setDb] = useState<DbStatusPayload | null>(null)
+  const [info, setInfo] = useState<AppInfoT | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isTauri()) {
+      setError('Berjalan di browser (vite dev). Jalankan lewat `npm run tauri dev` untuk melihat status database.')
+      return
+    }
+    let alive = true
+    Promise.all([dbStatus(), appInfo()])
+      .then(([d, i]) => {
+        if (!alive) return
+        setDb(d)
+        setInfo(i)
+        // Penanda untuk smoke test proses: hanya ditulis setelah IPC
+        // `app_db_status` + `app_info` benar-benar menjawab, sehingga keberadaan
+        // berkas ini = bukti IPC end-to-end pada proses nyata (lihat
+        // scripts/smoke-desktop.sh). Tidak ada data sensitif di dalamnya.
+        if (isTauri()) {
+          // `catch` sengaja menulis error ke konsol (bukan ditelan) agar smoke
+          // test bisa membuktikan sebab kegagalan, bukan hanya ketiadaan marker.
+          invoke('smoke_marker', {
+            dbOk: d.ok,
+            schemaVersion: d.ok ? d.status.schemaVersion : null,
+            appVersion: i.version,
+          }).catch((e: unknown) => console.error('smoke_marker failed:', String(e)))
+        }
+      })
+      .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : String(e)))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  return (
+    <main className="shell">
+      <header>
+        <h1>Video Studio</h1>
+        <p className="muted">Fondasi · slice S0 · window kosong + SQLite siap</p>
+      </header>
+
+      {error && (
+        <section className="card warn" role="alert">
+          <strong>Jembatan tidak aktif</strong>
+          <p>{error}</p>
+        </section>
+      )}
+
+      {db && !db.ok && (
+        <section className="card warn" role="alert">
+          <strong>Database tidak bisa dibuka</strong>
+          <p>{db.error}</p>
+        </section>
+      )}
+
+      {db && db.ok && (
+        <section className="card" aria-labelledby="db-h">
+          <h2 id="db-h">Database</h2>
+          <dl>
+            <dt>Versi skema</dt>
+            <dd>{db.status.schemaVersion} (aplikasi {db.status.appSchemaVersion})</dd>
+            <dt>Tabel / view / trigger</dt>
+            <dd>
+              {db.status.tables} / {db.status.views} / {db.status.triggers}
+            </dd>
+            <dt>Integritas</dt>
+            <dd>{db.status.integrityOk ? 'lulus' : 'GAGAL'}</dd>
+            <dt>Journal</dt>
+            <dd>{db.status.journalMode}</dd>
+            <dt>Foreign keys</dt>
+            <dd>{db.status.foreignKeys ? 'aktif' : 'MATI'}</dd>
+            <dt>Fingerprint skema</dt>
+            <dd className="mono">{db.status.schemaFingerprint ?? '(belum tercatat)'}</dd>
+          </dl>
+        </section>
+      )}
+
+      {info && (
+        <footer className="muted mono">
+          {info.name} {info.version} · Tauri {info.tauriVersion} · {info.platform}/{info.arch}
+        </footer>
+      )}
+    </main>
+  )
+}
+
+const root = document.getElementById('root')
+if (!root) throw new Error('#root missing in index.html')
+createRoot(root).render(
+  <StrictMode>
+    <Foundation />
+  </StrictMode>,
+)
