@@ -41,6 +41,20 @@ skip_or_fail() { # $1 = nama, $2 = perintah pengecek
   return 1
 }
 
+# Biner FFmpeg/ffprobe untuk uji media. Bila tidak ada, uji media DILEWATI —
+# kecuali VS_REQUIRE_MEDIA_BINS=1 (dipakai di sini supaya gerbang tidak
+# melaporkan LULUS tanpa bukti encode). Bangun dulu: scripts/build-ffmpeg-lgpl.sh
+if [[ -z "${VS_FFMPEG:-}" ]]; then
+  for cand in build/ffmpeg-*/ffmpeg; do
+    if [[ -x "$cand" ]]; then
+      export VS_FFMPEG="$PWD/$cand"
+      export VS_FFPROBE="$PWD/${cand%ffmpeg}ffprobe"
+      break
+    fi
+  done
+fi
+[[ -n "${VS_FFMPEG:-}" ]] && export VS_REQUIRE_MEDIA_BINS=1
+
 if command -v cargo >/dev/null 2>&1 || [[ -x "$HOME/.cargo/bin/cargo" ]]; then
   export PATH="$HOME/.cargo/bin:$PATH"
   run "Rust: format"   cargo fmt --all -- --check

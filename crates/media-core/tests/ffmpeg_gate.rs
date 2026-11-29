@@ -30,6 +30,16 @@ fn ffmpeg_bin() -> Option<PathBuf> {
     None
 }
 
+/// Bila prasyarat biner tidak ada: cetak alasan, lalu **gagal** bila
+/// `VS_REQUIRE_MEDIA_BINS=1` (dipakai CI/gerbang rilis), atau lewati uji ini
+/// (host tanpa biner). Uji yang dilewati tidak pernah mencetak "ok" palsu —
+/// lihat docs/VERIFICATION-LEDGER.md.
+fn skip_or_panic() {
+    if std::env::var("VS_REQUIRE_MEDIA_BINS").ok().as_deref() == Some("1") {
+        panic!("prasyarat biner tidak tersedia sementara VS_REQUIRE_MEDIA_BINS=1");
+    }
+}
+
 #[test]
 fn required_and_forbidden_token_sets_are_disjoint_and_non_empty() {
     assert!(!REQUIRED_TOKENS.is_empty() && !FORBIDDEN_TOKENS.is_empty());
@@ -173,7 +183,9 @@ fn write_fake(path: &std::path::Path, configuration: &str) {
 // ---------------------------------------------------------------- biner nyata
 #[test]
 fn real_binary_configuration_passes_gate_and_reports_encoders() {
-    let Some(bin) = ffmpeg_bin() else { return };
+    let Some(bin) = ffmpeg_bin() else {
+        return skip_or_panic();
+    };
     let conf = media_core::ffmpeg_gate::read_configuration(&bin).expect("baca configuration");
     for tok in REQUIRED_TOKENS {
         assert!(
@@ -189,17 +201,18 @@ fn real_binary_configuration_passes_gate_and_reports_encoders() {
     }
     // Provenance dari skrip build harus ada di samping biner dan cocok.
     let prov_path = bin.with_file_name("provenance.json");
-    if let Ok(json) = std::fs::read_to_string(&prov_path) {
-        let rec = ProvenanceRecord::parse(&json).expect("provenance valid");
-        assert_eq!(rec.source_version, "ffmpeg-7.1.1");
-        assert_eq!(rec.source_sha256.len(), 64);
-        assert_eq!(rec.binary_sha256.len(), 64);
-        let c = ffmpeg_gate::check(&bin, Some(&rec));
-        assert!(
-            c.is_release_compliant(),
-            "biner hasil build harus compliant: {c:?}"
-        );
-    } else {
-        eprintln!("SKIP provenance: {} tidak ada", prov_path.display());
-    }
+    // WAJIB ada: biner tanpa provenance hanya "Unverified" dan **tidak** boleh
+    // membuat uji ini lulus. Dulu blok ini di-skip diam-diam, sehingga uji
+    // lulus dengan biner apa pun yang ada di PATH (termasuk biner non-rilis).
+    let json = std::fs::read_to_string(&prov_path)
+        .unwrap_or_else(|_| panic!("provenance wajib ada: {}", prov_path.display()));
+    let rec = ProvenanceRecord::parse(&json).expect("provenance valid");
+    assert_eq!(rec.source_version, "ffmpeg-7.1.1");
+    assert_eq!(rec.source_sha256.len(), 64);
+    assert_eq!(rec.binary_sha256.len(), 64);
+    let c = ffmpeg_gate::check(&bin, Some(&rec));
+    assert!(
+        c.is_release_compliant(),
+        "biner hasil build harus compliant: {c:?}"
+    );
 }

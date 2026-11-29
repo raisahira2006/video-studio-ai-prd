@@ -45,6 +45,16 @@ fn solid(w: u32, h: u32, rgba: [u8; 4]) -> Vec<u8> {
     v
 }
 
+/// Bila prasyarat biner tidak ada: cetak alasan, lalu **gagal** bila
+/// `VS_REQUIRE_MEDIA_BINS=1` (dipakai CI/gerbang rilis), atau lewati uji ini
+/// (host tanpa biner). Uji yang dilewati tidak pernah mencetak "ok" palsu —
+/// lihat docs/VERIFICATION-LEDGER.md.
+fn skip_or_panic() {
+    if std::env::var("VS_REQUIRE_MEDIA_BINS").ok().as_deref() == Some("1") {
+        panic!("prasyarat biner tidak tersedia sementara VS_REQUIRE_MEDIA_BINS=1");
+    }
+}
+
 #[test]
 fn gate_rejects_unverified_binary_for_release() {
     // Negative control yang selalu jalan: tanpa provenance, tidak compliant.
@@ -127,7 +137,9 @@ fn five_seconds_solid_color_produces_valid_mp4() {
 
 #[test]
 fn wrong_frame_size_is_rejected_without_producing_output() {
-    let Some((ffmpeg, _)) = bins() else { return };
+    let Some((ffmpeg, _)) = bins() else {
+        return skip_or_panic();
+    };
     let dir = tmpdir("badsize");
     let out = dir.join("bad.mp4");
     let spec = EncodeSpec::new(64, 64, 25);
@@ -141,7 +153,9 @@ fn wrong_frame_size_is_rejected_without_producing_output() {
 
 #[test]
 fn invalid_spec_is_rejected_before_spawning_ffmpeg() {
-    let Some((ffmpeg, _)) = bins() else { return };
+    let Some((ffmpeg, _)) = bins() else {
+        return skip_or_panic();
+    };
     let dir = tmpdir("badspec");
     for bad in [
         EncodeSpec {
@@ -176,7 +190,9 @@ fn invalid_spec_is_rejected_before_spawning_ffmpeg() {
 
 #[test]
 fn probe_rejects_non_media_and_missing_files() {
-    let Some((_, ffprobe)) = bins() else { return };
+    let Some((_, ffprobe)) = bins() else {
+        return skip_or_panic();
+    };
     let dir = tmpdir("probe-bad");
     let junk = dir.join("junk.mp4");
     std::fs::write(&junk, b"this is not a video").unwrap();
@@ -233,7 +249,9 @@ fn encoder_selection_refuses_binary_without_h264() {
 
 #[test]
 fn output_path_keeps_mp4_extension_for_atomic_rename() {
-    let Some((ffmpeg, _)) = bins() else { return };
+    let Some((ffmpeg, _)) = bins() else {
+        return skip_or_panic();
+    };
     let dir = tmpdir("sibling");
     let out: &Path = &dir.join("render.mp4");
     let spec = EncodeSpec::new(32, 32, 10);
