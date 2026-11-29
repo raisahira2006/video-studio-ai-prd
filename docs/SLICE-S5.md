@@ -12,10 +12,32 @@ Komponen dikerjakan & dicommit terpisah:
 |---|---|
 | (pra) NFC penuh untuk hash approval | **DONE** (`1b2f152`) |
 | **S5-A** model antrean & mesin status persisten | **DONE** (commit terpisah) |
-| S5-B eksekusi & penjadwalan | belum |
+| **S5-B** eksekusi & penjadwalan | **DONE** |
 | S5-C retry & backoff | belum |
 | S5-D resume & pemulihan setelah interupsi | sebagian (pemulihan DB di S5-A) |
 | S5-E assembly (mix AAC, ASS, concat) | belum |
+
+## S5-B — Eksekusi & penjadwalan
+
+| Berkas | Isi |
+|---|---|
+| `crates/media-core/src/render_queue.rs` | `UnitExecutor` (batas eksekusi nyata), `run_job`, klaim atomik `queued→running`, `apply_outcome`, `parallel_limit` (dari `model.limits_json.concurrency`, dibatasi `MAX_PARALLEL=8`), `RunControl` (batal), `assert_single_running_per_project` (E_RENDER_RUNNING) |
+
+### Bukti (dijalankan)
+
+`cargo test --test render_queue_s5b` → **14/14 lulus**: semua unit jalan & job
+`completed`; progress 50% dari DB; `Retryable` → unit `failed` & job `failed`;
+`Skipped` dihitung selesai; pembatalan → unit sisa `skipped`, tidak ada yang
+tertinggal `queued/running`; job selesai tidak dijalankan ulang; job `queued`
+otomatis `running`; job `paused` melanjutkan hanya unit tersisa; batas paralel
+dibatasi; dua job `running` pada proyek sama ditolak.
+
+### Cacat nyata yang ditemukan & diperbaiki
+
+| Tingkat | Cacat | Perbaikan |
+|---|---|---|
+| **High** | Urutan klaim memakai `ORDER BY started_at IS NULL, started_at, id` — semua NULL, sehingga unit terpilih acak (terbukti: `s2` diklaim sebelum `s0`) | Klaim diurutkan `JOIN shot ... ORDER BY shot.order_index` |
+| **High** | Scheduler bisa mengklaim unit berikutnya sementara unit lain masih `running` → tahapan shot tumpang tindih | Klaim ditahan bila ada unit `running` pada job itu; paralelisme berada di dalam unit (provider), bukan antar-tahapan |
 
 ## S5-A — Model antrean & mesin status
 
