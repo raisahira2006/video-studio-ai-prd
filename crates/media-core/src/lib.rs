@@ -23,6 +23,7 @@ pub mod queue;
 pub mod render_queue;
 pub mod renderer;
 pub mod retry;
+pub mod scene;
 pub mod script;
 pub mod stage;
 pub mod subtitles;

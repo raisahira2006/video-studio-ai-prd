@@ -131,6 +131,21 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | EXP-02/03/04 (render 3 rasio nyata, sidecar disclosure, preset bitrate) | belum — butuh pipeline ekspor | NOT VERIFIED |
 | Deteksi watermark otomatis (OCR) | tidak diimplementasikan (dokumen menyebut opsional) | DEFERRED |
 
+### S9 — animasi 3D
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| E3D-01 rantai keputusan (`E_CHAIN_BROKEN`) | `scene_s9` 23/23 | VERIFIED (linux) |
+| E3D-02 angka wajib `fact_claim` checked + bersumber | idem | VERIFIED |
+| E3D-03 larangan waktu absolut (cue berbasis kata) | idem | VERIFIED |
+| E3D-04 token angka/akronim `lowConfidence` | idem | VERIFIED |
+| E3D-05 gate `scene.check` memblokir render saat pending/fail | idem | VERIFIED |
+| E3D-06 precheck: lompatan kamera, objek kembali, kilatan 1 frame | idem | VERIFIED |
+| E3D-08 `E_BLENDER_MISSING` + opsi Three.js | idem | VERIFIED |
+| E3D-07 motion strip 5–7 frame (preview UI) | belum dibangun | NOT VERIFIED |
+| E3D-09 teardown & daftar referensi | di luar cakupan (paket terpisah) | DEFERRED |
+| Render Three.js/Blender nyata (GPU/WebGL) | belum dipanggil | NOT VERIFIED |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash
