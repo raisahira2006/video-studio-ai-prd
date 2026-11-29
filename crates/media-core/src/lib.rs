@@ -16,6 +16,7 @@ pub mod pricing;
 pub mod probe;
 pub mod provider;
 pub mod provider_store;
+pub mod queue;
 pub mod renderer;
 pub mod script;
 

@@ -28,17 +28,25 @@ pub const SCHEMA_BASELINE_VERSION: i64 = 1;
 /// Daftar migrasi bawaan aplikasi, urut naik. Diuji: tidak ada duplikat,
 /// nomor berurutan mulai dari `SCHEMA_BASELINE_VERSION + 1`, dan setiap
 /// `file` ada di disk.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 2,
-    name: "item_library",
-    file: include_str!("../../../db/migrations/002_item_library.sql"),
-    verify_objects: Some(&[
-        "item_library_event",
-        "item_library_state",
-        "ix_ilb_item",
-        "ix_ilb_time",
-    ]),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 2,
+        name: "item_library",
+        file: include_str!("../../../db/migrations/002_item_library.sql"),
+        verify_objects: Some(&[
+            "item_library_event",
+            "item_library_state",
+            "ix_ilb_item",
+            "ix_ilb_time",
+        ]),
+    },
+    Migration {
+        version: 3,
+        name: "queue_invariants",
+        file: include_str!("../../../db/migrations/003_queue_invariants.sql"),
+        verify_objects: Some(&["ux_unit_request", "ix_unit_state", "ix_job_state"]),
+    },
+];
 
 /// Satu migrasi: nomor, nama, dan SQL yang di-embed saat kompilasi
 /// (supaya binary tidak bergantung pada file di disk).
@@ -279,7 +287,7 @@ pub fn open_with(
     // berhenti (konsisten dengan ADR-021 poin 5–7).
     reconcile(&conn, migrations)?;
 
-    let status = status_of(&conn, path)?;
+    let status = status_of(&conn, path, migrations)?;
     let status = if status.schema_version < app_version {
         // Jangan pernah melaporkan "siap" dengan posisi skema di belakang
         // aplikasi: UI dan command membaca angka yang sama (IMPLEMENTATION §3).
@@ -402,7 +410,7 @@ fn apply_in_tx(conn: &mut Connection, version: i64, name: &str, sql: &str) -> Re
     Ok(())
 }
 
-fn status_of(conn: &Connection, path: &Path) -> Result<DbStatus, DbError> {
+fn status_of(conn: &Connection, path: &Path, plan: &[Migration]) -> Result<DbStatus, DbError> {
     let count = |kind: &str| -> Result<i64, DbError> {
         Ok(conn.query_row(
             "SELECT COUNT(*) FROM sqlite_master WHERE type = ?1",
@@ -428,7 +436,11 @@ fn status_of(conn: &Connection, path: &Path) -> Result<DbStatus, DbError> {
     Ok(DbStatus {
         path: path.display().to_string(),
         schema_version: schema_version(conn)?,
-        app_schema_version: MIGRATIONS
+        // Versi tertinggi pada rencana migrasi yang benar-benar dipakai `open_with`
+        // ini — bukan konstanta global. Kalau dipatok ke `MIGRATIONS` global,
+        // pemanggil dengan rencana migrasi sendiri (uji skema mini) akan melihat
+        // angka yang tidak pernah ia jalankan.
+        app_schema_version: plan
             .last()
             .map(|m| m.version)
             .unwrap_or(SCHEMA_BASELINE_VERSION),

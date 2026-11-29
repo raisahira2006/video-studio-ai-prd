@@ -50,8 +50,11 @@ fn db_status_reports_real_schema_after_init() {
     let p = video_studio_lib::commands::payload_for_test(Some(&Ok(status.clone())));
     assert!(p.ok, "error={:?}", p.error);
     let s = p.status.unwrap();
-    assert_eq!(s.schema_version, 2);
-    assert_eq!(s.app_schema_version, 2);
+    // Versi mengikuti rencana migrasi di media-core (jangan dipatok ke angka),
+    // supaya migrasi baru tidak memaksa uji ini diubah tanpa perlu.
+    let latest = media_core::MIGRATIONS.last().unwrap().version;
+    assert_eq!(s.schema_version, latest);
+    assert_eq!(s.app_schema_version, latest);
     assert_eq!(s.views, 6);
     assert!(s.integrity_ok);
     assert!(s.foreign_keys);

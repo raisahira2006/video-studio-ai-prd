@@ -80,6 +80,18 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | NFC penuh (Unicode) | hanya ~9 pasangan Latin | **PARTIAL** |
 | Windows / macOS / CI | tidak dijalankan | **NOT VERIFIED** |
 
+### S5 — render end-to-end (bertahap)
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| NFC penuh untuk hash approval | `nfc_s5` 7/7 | VERIFIED (linux) |
+| S5-A model antrean & state machine | `queue_s5a` 15/15 | VERIFIED (linux) |
+| S5-B eksekusi/penjadwalan | belum dikerjakan | NOT VERIFIED |
+| S5-C retry/backoff | belum dikerjakan | NOT VERIFIED |
+| S5-D resume setelah kill -9 | pemulihan DB diuji; uji proses anak belum | **PARTIAL** |
+| S5-E assembly (mix AAC, ASS burn, concat) | belum dikerjakan | NOT VERIFIED |
+| Windows / macOS / CI | tidak dijalankan | **NOT VERIFIED** |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash

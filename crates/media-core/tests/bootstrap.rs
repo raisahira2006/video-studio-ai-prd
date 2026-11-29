@@ -60,12 +60,16 @@ fn fresh_db_installs_embedded_schema_exactly_as_on_disk() {
     assert_eq!(
         added,
         vec![
+            // urutan mengikuti `objects()` = ORDER BY type, name
             ("index".into(), "ix_ilb_item".into()),
             ("index".into(), "ix_ilb_time".into()),
+            ("index".into(), "ix_job_state".into()),
+            ("index".into(), "ix_unit_state".into()),
+            ("index".into(), "ux_unit_request".into()),
             ("table".into(), "item_library_event".into()),
             ("table".into(), "item_library_state".into()),
         ],
-        "baseline must add nothing beyond migration 002 objects"
+        "baseline must add nothing beyond declared migrations' objects"
     );
     let t: i64 = refc
         .query_row(
@@ -163,8 +167,10 @@ fn baseline_db_is_upgraded_by_migrations_without_data_loss() {
     drop(conn);
 
     // Buka dengan aplikasi berikutnya → migrasi diterapkan, data tetap.
+    // Rencana migrasi di uji ini adalah `m2` saja (skema mini, tidak menyentuh
+    // tabel antrean), sehingga `app_schema_version` = versi m2.
     let (conn, st) = db::open_with(&path, &[m2], MINI_SCHEMA, MINI_SEED).unwrap();
-    assert_eq!(st.app_schema_version, 2);
+    assert_eq!(st.app_schema_version, m2.version);
     assert_eq!(
         conn.query_row("SELECT COUNT(*) FROM note", [], |r| r.get::<_, i64>(0))
             .unwrap(),
@@ -225,7 +231,8 @@ fn baseline_without_migration_row_is_completed_then_migrated() {
         let rows = s.query_map([], |r| r.get(0)).unwrap();
         rows.map(|r| r.unwrap()).collect()
     };
-    assert_eq!(versions, vec![1, 2]);
+    let want: Vec<i64> = (1..=db::MIGRATIONS.last().unwrap().version).collect();
+    assert_eq!(versions, want);
     assert_eq!(
         conn.query_row(
             "SELECT COUNT(*) FROM pragma_table_info('item_library_event')",
@@ -523,7 +530,7 @@ fn integrity_is_validated_independently_of_history() {
     let good = dir.join("app.db");
     let (_c, st) = db::open(&good).unwrap();
     assert!(st.integrity_ok);
-    assert_eq!(st.schema_version, 2);
+    assert_eq!(st.schema_version, db::MIGRATIONS.last().unwrap().version);
 
     let corrupt = dir.join("corrupt.db");
     for sfx in ["", "-wal", "-shm", "-journal"] {
@@ -556,7 +563,11 @@ fn integrity_is_validated_independently_of_history() {
                 r.get(0)
             })
             .unwrap();
-        assert_eq!(v, 2, "history must stay intact");
+        assert_eq!(
+            v,
+            db::MIGRATIONS.last().unwrap().version,
+            "history must stay intact"
+        );
     }
     // Integrity_check sendiri menolak, terlepas dari history.
     match db::open(&corrupt) {
