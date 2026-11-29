@@ -48,6 +48,17 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | macOS | FFmpeg belum dibangun/diuji; `h264_videotoolbox` belum diuji | **NOT VERIFIED** |
 | GitHub Actions | belum berjalan | **NOT VERIFIED** |
 
+### S2 — Renderer deterministik
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| Sidecar + kontrak `__seek` | `cargo test -p media-core --test renderer_s2` 7/7 | VERIFIED (linux) |
+| Determinisme QA-RD-01 | `npm test -w @videostudio/renderer` 6/6; 30/30 frame identik dua render | VERIFIED (chromium+swiftshader, linux) |
+| Negative control | template `Date.now()` & `Math.random()` terdeteksi; traversal & outDir relatif ditolak | VERIFIED (linux) |
+| Paritas WebView2 / WKWebView / WebKitGTK | tidak ada engine itu di host | **NOT VERIFIED** |
+| WebGPU opt-in | belum diimplementasikan (di luar S2) | DEFERRED |
+| GitHub Actions | belum berjalan | **NOT VERIFIED** |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash
@@ -62,6 +73,7 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 bash scripts/verify.sh
 npm test && npm run build
+npm test -w @videostudio/renderer      # QA-RD-01 (butuh chromium playwright)
 bash scripts/smoke-desktop.sh            # Linux + Xvfb
 ```
 

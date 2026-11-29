@@ -1,7 +1,7 @@
 //! media-core — lapisan native Video Studio (TRD §6).
 //!
 //! Slice S0: bootstrap database (`db`). Slice S1: gate kepatuhan FFmpeg
-//! (`ffmpeg_gate`), probe (`probe`), encode frame → H.264 (`encode`).
+//! (`ffmpeg_gate`), probe (`probe`), encode frame → H.264 (`encode`, dan renderer sidecar (`renderer`).
 //!
 //! Aturan penting: **`db/schema.sql` dimuat apa adanya** (fingerprint SHA-256
 //! dihitung dari berkas itu sendiri). Tidak ada salinan DDL di dalam crate ini —
@@ -11,6 +11,7 @@ pub mod db;
 pub mod encode;
 pub mod ffmpeg_gate;
 pub mod probe;
+pub mod renderer;
 
 pub use db::{DbError, DbStatus, MIGRATIONS, SCHEMA_BASELINE_VERSION};
 

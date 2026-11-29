@@ -5,6 +5,7 @@
   "description": "Monorepo Video Studio (ADR-002): shell Tauri, media-core Rust, contracts TS, renderer Node.",
   "workspaces": [
     "apps/desktop",
+    "apps/renderer",
     "packages/*"
   ],
   "engines": {

@@ -1,0 +1,18 @@
+{
+  "id": "test-template",
+  "name": "Template uji determinisme",
+  "version": "1.0.0",
+  "engine": "html_react",
+  "aspectRatios": ["1:1"],
+  "defaultFps": 30,
+  "defaultDurationSec": 2,
+  "contract": {
+    "seek": "window.__seek(tSeconds) -> boolean (sinkron, murni terhadap t)",
+    "ready": "window.__ready() -> Promise<boolean>",
+    "meta": "window.__meta {width,height,fps,durationSec,backend}"
+  },
+  "slots": [
+    { "id": "label", "required": false, "type": "text" }
+  ],
+  "notes": "Template uji QA-RD-01: satu-satunya tujuan adalah membuktikan frame ke-i identik antar render."
+}

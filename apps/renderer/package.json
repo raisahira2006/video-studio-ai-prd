@@ -1,0 +1,14 @@
+{
+  "name": "@videostudio/renderer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Renderer headless deterministik (ADR-005/015): kontrak __seek(t), capture PNG per frame.",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.1"
+  }
+}

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>test-template</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #stage { position: relative; width: 100vw; height: 100vh; }
+  #bar { position: absolute; left: 0; top: 0; height: 100%; width: 0; background: #6ee7b7; }
+  #box { position: absolute; width: 120px; height: 120px; background: #f5b36b; }
+  #label { position: absolute; left: 24px; bottom: 24px; color: #fff;
+           font: 28px/1.2 system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<!--
+  Template uji S2. Kontrak renderer (ADR-005):
+    window.__seek(tSeconds)  -> render frame di detik t secara SINKRON
+    window.__ready()         -> Promise<boolean> setelah aset siap
+    window.__meta            -> {width,height,fps,durationSec}
+  Larangan: Date.now(), Math.random() tanpa seed, requestAnimationFrame,
+  dan CSS transition/animation — semua animasi HARUS fungsi dari t.
+-->
+<div id="stage">
+  <div id="bar"></div>
+  <div id="box"></div>
+  <div id="label"></div>
+</div>
+<script>
+  const W = 320, H = 320, FPS = 30, DUR = 2;
+  window.__meta = { width: W, height: H, fps: FPS, durationSec: DUR };
+
+  const bar = document.getElementById('bar');
+  const box = document.getElementById('box');
+  const label = document.getElementById('label');
+
+  // Kanvas WebGL2: dipakai untuk membuktikan jalur GPU/software tidak
+  // memengaruhi hasil. Digambar ulang setiap seek dengan parameter dari t.
+  const canvas = document.createElement('canvas');
+  canvas.width = 64; canvas.height = 64;
+  canvas.style.cssText = 'position:absolute;right:16px;top:16px;image-rendering:pixelated';
+  document.getElementById('stage').appendChild(canvas);
+  const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+  let backend = 'none';
+  if (gl) {
+    backend = gl.getParameter(gl.VERSION) || 'webgl2';
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    gl.shaderSource(vs, `#version 300 es
+      in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`);
+    gl.compileShader(vs);
+    const fs = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(fs, `#version 300 es
+      precision highp float; uniform float u; out vec4 c;
+      void main(){ c = vec4(u, 0.25 + 0.25*sin(u*6.283), 1.0 - u, 1.0); }`);
+    gl.compileShader(fs);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    window.__gl = { gl, prog: gl.getUniformLocation(prog, 'u') };
+  }
+  window.__meta.backend = backend;
+
+  // Semua nilai adalah fungsi murni dari t.
+  window.__seek = (tSec) => {
+    const t = Math.max(0, Math.min(DUR, Number(tSec)));
+    const u = t / DUR;
+    bar.style.width = (u * 100).toFixed(4) + '%';
+    box.style.transform = `translate(${(u * (W - 120)).toFixed(4)}px, ${(Math.sin(u * Math.PI) * 40).toFixed(4)}px)`;
+    label.textContent = `t=${t.toFixed(3)}s`;
+    if (window.__gl) {
+      const { gl, prog } = window.__gl;
+      gl.viewport(0, 0, 64, 64);
+      gl.uniform1f(prog, u);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.finish();
+    }
+    return true;
+  };
+
+  window.__ready = async () => true;
+  window.__seek(0);
+</script>
+</body>
+</html>
