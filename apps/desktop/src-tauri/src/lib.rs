@@ -22,6 +22,15 @@ pub fn builder<R: tauri::Runtime>() -> tauri::Builder<R> {
             // Kegagalan open (skema lebih baru dari aplikasi, disk penuh, korup)
             // tampil sebagai banner lewat `app.db.status`, tidak disembunyikan.
             state::init(app.handle());
+            // Window dibuat `visible: false` di config: tampilkan HANYA setelah
+            // DB siap. Tanpa ini pengguna melihat window kosong ~25 s (terukur
+            // saat verifikasi paket) dan mengira aplikasi hang. Bila DB gagal
+            // dibuka, window tetap ditampilkan — banner error-nya justru harus
+            // terlihat.
+            use tauri::Manager;
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+            }
             Ok(())
         });
     // `smoke_marker` hanya di build debug: bukti IPC proses nyata tanpa
@@ -81,6 +90,7 @@ pub fn builder<R: tauri::Runtime>() -> tauri::Builder<R> {
                 commands::feature::library_apply_script,
                 commands::feature::library_apply_recipe,
                 commands::feature::export_variants,
+                commands::feature::legal_notice_path,
             ])
     } else {
         builder.invoke_handler(tauri::generate_handler![
@@ -121,6 +131,7 @@ pub fn builder<R: tauri::Runtime>() -> tauri::Builder<R> {
             commands::feature::library_apply_script,
             commands::feature::library_apply_recipe,
             commands::feature::export_variants,
+            commands::feature::legal_notice_path,
         ])
     }
 }

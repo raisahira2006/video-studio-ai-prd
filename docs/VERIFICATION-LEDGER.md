@@ -223,6 +223,19 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | AD-09 rollback kerangka + metrik lama utuh | `adaptive_s11` 20/20 | VERIFIED (linux) |
 | UI library & panel ekspor | panel terpasang; `ui-app-ui.sh` memverifikasi panel muncul | VERIFIED (linux) |
 
+### Pemaketan Linux (.deb)
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| `.deb` terbentuk dengan metadata benar | `verify-package.sh` 15/15 | VERIFIED (linux/amd64) |
+| `Depends` memuat webkit2gtk + libgtk-3; tidak menarik libx264/x265 | idem | VERIFIED |
+| Binary paket **menjalankan** aplikasi & membuat DB | idem (hidup 30 s, `app.db` dibuat) | VERIFIED |
+| Notis lisensi ikut terdistribusi (`bundle.resources`) | idem | VERIFIED |
+| Command `legal_notice_path` untuk memeriksa notis saat runtime | command terdaftar; belum dipanggil dari UI | **PARTIAL** |
+| Startup rilis di Xvfb tanpa GPU | terukur **25–30 s** sebelum `setup` (lihat `docs/STARTUP.md`) | **RISIKO TERBUKA** |
+| Windows MSI/NSIS, macOS .app/.dmg, AppImage | tidak dibangun di mesin ini | **NOT VERIFIED** |
+| Notarisasi / tanda tangan kode / updater | belum ada sertifikat | **NOT VERIFIED** |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash

@@ -613,6 +613,29 @@ pub fn first_run(
     install::first_run(&facts, api_key_present, library_writable)
 }
 
+// ------------------------------------------------------------------ legal
+
+/// Path dokumen lisensi pihak ketiga yang ikut terdistribusi (ADR-004).
+///
+/// Kewajiban ADR-004: notis harus DIDISTRIBUSIKAN, bukan hanya ada di repo.
+/// Command ini membuat keberadaan itu bisa diperiksa (UI & uji paket), termasuk
+/// saat aplikasi dijalankan dari paket terpasang.
+#[tauri::command]
+pub fn legal_notice_path<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+) -> Result<serde_json::Value, String> {
+    let dir = app.path().resource_dir().map_err(|e| e.to_string())?;
+    let notice = dir.join("THIRD_PARTY_NOTICES.md");
+    let adr = dir.join("licenses").join("ADR-004-ffmpeg-lgpl-only.md");
+    Ok(serde_json::json!({
+        "resourceDir": dir.display().to_string(),
+        "notice": notice.display().to_string(),
+        "noticeExists": notice.is_file(),
+        "adr": adr.display().to_string(),
+        "adrExists": adr.is_file(),
+    }))
+}
+
 // ------------------------------------------------------------------ library
 
 #[tauri::command]
@@ -808,4 +831,5 @@ pub const FEATURE_COMMANDS: &[&str] = &[
     "library_apply_script",
     "library_apply_recipe",
     "export_variants",
+    "legal_notice_path",
 ];

@@ -28,10 +28,18 @@ pub struct AppState {
 /// Payload error yang dibaca UI. Pesan DB tidak memuat path rahasia/DSN;
 /// hanya pesan db yang sudah diformat (tanpa key — tidak ada key di sini).
 pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    // Jejak diagnosis: build rilis tidak punya konsol, jadi tanpa baris ini
+    // kegagalan setup tampak seperti "aplikasi jalan tapi tidak ada DB".
+    if std::env::var("VS_DEBUG_INIT").is_ok() {
+        eprintln!("[vs] init: kumpulkan state");
+    }
     let state: tauri::State<AppState> = tauri::Manager::state(app);
     let resolved = app.path().app_data_dir().map(|dir| dir.join(DB_FILE));
     match resolved {
         Ok(path) => {
+            if std::env::var("VS_DEBUG_INIT").is_ok() {
+                eprintln!("[vs] init: membuka DB di {}", path.display());
+            }
             let _ = state.db_path.set(path.clone());
             match media_core::db::open(&path) {
                 Ok((conn, status)) => {
@@ -39,6 +47,9 @@ pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
                     *state.status.lock().unwrap() = Some(Ok(status));
                 }
                 Err(e) => {
+                    if std::env::var("VS_DEBUG_INIT").is_ok() {
+                        eprintln!("[vs] init: buka DB GAGAL: {e}");
+                    }
                     *state.status.lock().unwrap() = Some(Err(e.to_string()));
                 }
             }
