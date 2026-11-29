@@ -72,6 +72,15 @@ else
   skip_or_fail "npm/node_modules" true
 fi
 
+# UI di webview sungguhan (WebKitGTK/Xvfb) — DOM, bukan hanya tipe TS.
+# Gagal bila prasyarat (WebKitWebDriver/xvfb) tidak ada: "lulus tanpa
+# menjalankan apa pun" adalah cacat yang pernah terjadi.
+if [[ "${VS_SKIP_UI_WEBVIEW:-0}" == "1" ]]; then
+  echo "SKIP  UI: webview (VS_SKIP_UI_WEBVIEW=1)"
+else
+  run "UI: webview DOM" bash scripts/ui-webview.sh
+fi
+
 # INS-13: paritas tiga OS untuk preflight installer (PRD FR-16.11).
 run "Installer: paritas 3 OS" python3 scripts/check-installer-parity.py
 

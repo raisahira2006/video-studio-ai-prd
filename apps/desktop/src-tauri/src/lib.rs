@@ -11,6 +11,7 @@
 
 pub mod commands;
 pub mod state;
+pub mod ui_test;
 
 /// Wiring aplikasi; `R` disimpulkan di `run()` (`tauri::Wry`).
 pub fn builder<R: tauri::Runtime>() -> tauri::Builder<R> {
@@ -34,12 +35,17 @@ pub fn builder<R: tauri::Runtime>() -> tauri::Builder<R> {
                     && payload.event() == tauri::webview::PageLoadEvent::Finished
                 {
                     let _ = w.eval("console.log('[vs] page loaded')");
+                    // Uji UI opsional (debug + env dari induk). Tidak aktif normal.
+                    if let Some(r) = ui_test::maybe_run(w) {
+                        eprintln!("[vs] ui-test: {r}");
+                    }
                 }
             })
             .invoke_handler(tauri::generate_handler![
                 commands::db_status,
                 commands::app_info,
                 commands::smoke::smoke_marker,
+                ui_test::ui_test_result,
                 commands::feature::workspace_list,
                 commands::feature::project_create,
                 commands::feature::project_board,
