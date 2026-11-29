@@ -144,7 +144,8 @@ CREATE TABLE IF NOT EXISTS compliance_rule (
                     'music_content_id',   -- YT-07 musik tunduk Content ID
                     'format_live',        -- TT-07 AI voice dilarang di LIVE
                     'asset_origin',       -- TT-09 repost/stock berisiko
-                    'ad_slot')),          -- FB-03 iklan di dalam video
+                    'ad_slot',            -- FB-03 iklan di dalam video
+                    'aspect')),           -- dicadangkan: rasio vs platform (belum ada rule seed)
   params_json    TEXT NOT NULL DEFAULT '{}',
   message        TEXT NOT NULL,
   fix_hint       TEXT,
