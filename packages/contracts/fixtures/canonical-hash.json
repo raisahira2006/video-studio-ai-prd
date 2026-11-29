@@ -1,0 +1,53 @@
+[
+  {
+    "name": "basic",
+    "json": {
+      "b": 1,
+      "a": [
+        1,
+        null,
+        2.0
+      ],
+      "c": {
+        "z": null,
+        "y": "x"
+      },
+      "d": true
+    },
+    "canonical": "{\"a\":[1,2],\"b\":1,\"c\":{\"y\":\"x\"},\"d\":true}",
+    "sha256": "d083cf86293fade78593c8c57458b1f92e4266c782dbfa5649d281b7bff167a5"
+  },
+  {
+    "name": "script-content",
+    "json": {
+      "hook": "Coba ini",
+      "shots": [
+        {
+          "vo": "Langkah satu",
+          "visual_prompt": "close up"
+        }
+      ],
+      "cta": "Beli sekarang"
+    },
+    "canonical": "{\"cta\":\"Beli sekarang\",\"hook\":\"Coba ini\",\"shots\":[{\"visual_prompt\":\"close up\",\"vo\":\"Langkah satu\"}]}",
+    "sha256": "5afe73287b289d7f78d4a7b2cc0c332e78a777ee1b4fed807a7a12a2361cd45a"
+  },
+  {
+    "name": "numbers",
+    "json": {
+      "i": 30.0,
+      "f": 0.5,
+      "neg": -2
+    },
+    "canonical": "{\"f\":0.5,\"i\":30,\"neg\":-2}",
+    "sha256": "3ca866cbd1be025fcf3092151ff9cc280a394fb855ce07456f8082c9bf826ee9"
+  },
+  {
+    "name": "unicode",
+    "json": {
+      "t": "café"
+    },
+    "canonical": "{\"t\":\"café\"}",
+    "sha256": "d8071006e6a933a716d4c7516f211ad469701f336132f9f38ba66b6d337d21be"
+  }
+]

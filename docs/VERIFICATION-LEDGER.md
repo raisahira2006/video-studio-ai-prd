@@ -70,6 +70,16 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | Windows / macOS | n/a untuk modul murni, tetapi keychain OS berbeda per platform | **NOT VERIFIED** |
 | GitHub Actions | belum berjalan | **NOT VERIFIED** |
 
+### S4 — Pipeline script & approval gate
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| Approval gate, INV-01/05/08 | `cargo test --test script_s4` 17/17 | VERIFIED (linux) |
+| Hash kanonik Rust↔TS | `canon_fixture_s4` 1/1 + `npm test` 19/19 | VERIFIED (linux) |
+| Generasi script via LLM (FR-05.1) | butuh kunci BYOK pengguna | **NOT VERIFIED** |
+| NFC penuh (Unicode) | hanya ~9 pasangan Latin | **PARTIAL** |
+| Windows / macOS / CI | tidak dijalankan | **NOT VERIFIED** |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash
