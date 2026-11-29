@@ -68,7 +68,8 @@ Buka langsung di browser: `mockups/board.html`, `mockups/wizard.html`, `mockups/
 
 ## Verifikasi yang sudah dijalankan
 
-- `db/schema.sql` + `db/seed.sql`: dieksekusi di SQLite 3.53.1 → 58 objek, 8 kategori, 16 paket, 13 requirement instalasi, **45 uji constraint lulus**.
+- `db/schema.sql` + `db/seed.sql`: dieksekusi di SQLite 3.53.1 → 58 objek, 8 kategori, 16 paket, **24 requirement instalasi**, 45 uji constraint lulus.
+- `db/check_parity.py`: uji paritas Windows/macOS/Linux → **LULUS** (setiap OS punya cek di kategori inti; jumlah per OS seimbang).
 - Skill: frontmatter `name`/`description` valid (format Agent Skills), `manifest.json` parse, SKILL.md < 500 baris.
 - Mockup: dicek di browser headless (1440×900) — overflow horizontal 0, elemen terpotong 0.
 

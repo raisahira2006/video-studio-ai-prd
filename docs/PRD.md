@@ -322,6 +322,10 @@ Format: `ID | Kebutuhan | Kriteria penerimaan (terukur)`.
 | FR-16.9 | Degradasi jelas untuk item opsional | Blender tidak ada → fitur 3D Blender nonaktif, jalur Three.js tetap jalan; ada banner penjelasan |
 | FR-16.10 | Gagal = berhenti dengan panduan | `E_DEP_INSTALL_FAILED` menampilkan log + perintah manual, tidak melanjutkan |
 
+| FR-16.11 | **Paritas tiga OS** | Windows, macOS, dan Linux masing-masing punya cek pada lima kategori (versi OS, arsitektur, disk, runtime/paket, binari); uji otomatis gagal bila ada OS yang kurang satu kategori |
+| FR-16.12 | Kekhususan macOS | Gatekeeper/notarisasi terdeteksi; panduan tanpa menyuruh menonaktifkan proteksi sistem |
+| FR-16.13 | Kekhususan Linux | `.deb` menangani dependensi; AppImage menampilkan perintah; aplikasi tidak menjalankan `sudo` |
+
 **Batas keras:** installer tidak boleh menjalankan `sudo`/elevation sendiri tanpa penjelasan; tidak boleh mengunduh tanpa verifikasi checksum/tanda tangan.
 
 ### FR-11 Ekspor & Variant

@@ -478,7 +478,7 @@ CREATE INDEX IF NOT EXISTS ix_activity_entity ON activity_log(entity_type, entit
 -- Requirement & hasil pemeriksaan sebelum/apress instalasi (FR-16)
 CREATE TABLE IF NOT EXISTS requirement (
   id             TEXT NOT NULL,                  -- 'RQ-04','OQ-01'
-  platform       TEXT NOT NULL CHECK (platform IN ('windows','macos','linux','all')),
+  platform       TEXT NOT NULL CHECK (platform IN ('windows','macos','linux','linux-appimage','all')),
   title          TEXT NOT NULL,
   min_version    TEXT,
   is_required    INTEGER NOT NULL DEFAULT 1 CHECK (is_required IN (0,1)),

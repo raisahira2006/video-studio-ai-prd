@@ -1,5 +1,5 @@
 # INSTALL.md — Requirement Check & Alur Instalasi (dengan Persetujuan)
-**Versi:** 1.0 · **Tanggal:** 2026-11-29 · **Turunan dari:** [OPS.md](OPS.md) · [PRD.md](PRD.md) FR-16 · [SECURITY.md](SECURITY.md)
+**Versi:** 1.1 · **Tanggal:** 2026-11-29 · **Turunan dari:** [OPS.md](OPS.md) · [PRD.md](PRD.md) FR-16 · [SECURITY.md](SECURITY.md)
 **Aturan pengguna yang diwujudkan:** *sebelum instalasi aplikasi, cek requirement dulu; yang belum terpasang diusulkan pemasangannya dan menunggu persetujuan pengguna; baru setelah semua requirement terpenuhi proses instalasi dilanjutkan.*
 
 ---
@@ -46,6 +46,23 @@ Gerbang A mencegah aplikasi terpasang di sistem yang jelas tidak memenuhi syarat
 | OQ-03 | API key provider (LLM/TTS/video) | bukan requirement installer; diminta di first-run | Fitur AI nonaktif sampai key ditambahkan |
 | OQ-04 | GPU dengan driver terbaru | probe WebGL2 di WebView | Software rendering (SwiftShader), lebih lambat |
 
+## 3.3 Matriks paritas tiga OS (wajib dijaga)
+
+Setiap OS harus punya cek pada lima kategori inti: **versi OS, arsitektur, ruang disk, paket/runtime, dan binari**. Tabel ini adalah penjaga agar tidak ada OS yang "diperlakukan lebih ringan" dari yang lain.
+
+| Kebutuhan | Windows | macOS | Linux (.deb) | Linux (AppImage) |
+|---|---|---|---|---|
+| Versi OS minimum | 10 1809+ (`RQ-01`) | 13 Ventura+ (`RQ-07`) | glibc 2.35 / Ubuntu 22.04+ (`RQ-01`) | sama (`RQ-01`) |
+| Arsitektur | x64/arm64, build terpisah (`RQ-12`) | arm64/x86_64, universal (`RQ-09`) | x86_64/arm64 (`RQ-02`) | sama (`RQ-02`) |
+| Ruang disk | 800 MB (`RQ-03`) | 800 MB + 2 GB cache (`RQ-03`, `RQ-11`) | 800 MB (`RQ-03`) | 800 MB (`RQ-03`) |
+| Runtime wajib | WebView2 109+ (`RQ-04`), VC++ 2015-2022 (`RQ-05`) | WKWebView = bagian OS → **tidak ada** komponen terpisah | libwebkit2gtk-4.1, libgtk-3, libayatana-appindicator3 (`RQ-06`) | deklarasi `Depends` tidak berlaku → cek manual (`RQ-06`) |
+| Integritas distribusi | Authenticode (dicek oleh SmartScreen), installer menolak arsitektur lain | **Gatekeeper**: `spctl -a -vv` harus `accepted` (`RQ-10`) | dpkg memverifikasi paket; AppImage: checksum + tanda tangan GPG (opsional) | checksum manual |
+| Mode instalasi | per-user (tanpa admin) atau per-machine (`RQ-13`) | `/Applications`, butuh izin admin untuk menulis | `dpkg -i` sebagai root | jalan dari folder mana pun |
+| Binari yang diperiksa | FFmpeg LGPL (`RQ-08`) | FFmpeg LGPL (`RQ-08`) | FFmpeg + glibc nyata (`RQ-08`, `RQ-14`) | sama |
+| Kondisi khusus | — | — | font/ikon tema (`RQ-15`), sesi Wayland/X11 (`RQ-16`) | sama |
+
+**Kesimpulan yang harus benar:** ketiganya **dapat dipasang**, tetapi *jenis* pemeriksaannya berbeda — dan perbedaan itu harus tertulis, bukan disembunyikan.
+
 ## 4. Cara memasang yang kurang (per platform)
 
 ### 4.1 Windows
@@ -59,9 +76,29 @@ Gerbang A mencegah aplikasi terpasang di sistem yang jelas tidak memenuhi syarat
 Implementasi: `src-tauri/windows/hooks.nsh` dengan makro `NSIS_HOOK_PREINSTALL` — hook ini berjalan **sebelum penyalinan file**, jadi cocok sebagai gerbang A. Praktik yang disarankan: cek dulu keberadaan dependensi lewat registry/berkas, jangan pasang ulang.
 
 ### 4.2 macOS
-- Tidak ada WebView2 (WKWebView bagian dari OS). Pemeriksaan fokus pada versi macOS & arsitektur.
-- FFmpeg **dibundel** (LGPL) agar tidak memaksa Homebrew.
-- Blender: arahkan pengguna ke `/Applications/Blender.app` atau unduh manual; aplikasi hanya mendeteksi.
+
+| Item | Cek | Bila tidak memenuhi |
+|---|---|---|
+| macOS ≥ 13 | `sw_vers -productVersion` | `E_OS_UNSUPPORTED` + tautan pembaruan |
+| Arsitektur cocok | `uname -m` vs build (universal menerima keduanya) | `E_ARCH_UNSUPPORTED`, tawarkan build yang tepat |
+| Gatekeeper | `spctl -a -vv` pada bundle → `accepted` | **`E_NOTARIZATION`**: jelaskan langkah "Open Anyway" di System Settings → Privacy & Security; jangan menyuruh menonaktifkan Gatekeeper |
+| Karantina | atribut `com.apple.quarantine` setelah unduh | panduan klik-kanan → Open (sekali saja) |
+| WKWebView | bagian dari OS, tidak bisa/harus dipasang | tidak ada item; cukup versi OS |
+| Rosetta (build x64 di Apple Silicon) | `arch -x86_64 true` | tawarkan build arm64 (disarankan) |
+| FFmpeg | **dibundel** (LGPL), tidak memaksa Homebrew | item `bundled` |
+| Blender | `/Applications/Blender.app` atau `mdfind` | opsional; fitur dinonaktifkan |
+
+Catatan: macOS **tidak** punya mekanisme hook pra-instal seperti NSIS. Karena itu gerbang A di macOS dijalankan oleh **peluncur pertama** (bundle disalin, lalu aplikasi melakukan cek sebelum menulis library) — konsekuensinya diakui: file aplikasi sudah ada di disk saat cek berjalan.
+
+### 4.3 Linux — dua varian dengan konsekuensi berbeda
+
+| Aspek | `.deb` / `.rpm` | `.AppImage` |
+|---|---|---|
+| Dependensi | dideklarasikan di `Depends`, ditangani paket manager **dengan persetujuan pengguna di terminal/apt** | tidak bisa; harus dicek sendiri saat first run |
+| Bila kurang | apt menawarkan pemasangan; pengguna menyetujui | aplikasi menampilkan daftar + perintah `apt install …` (tombol salin) |
+| `sudo` | dijalankan apt atas persetujuan pengguna | aplikasi **tidak pernah** menjalankan `sudo` |
+| Integrasi | menu, ikon, uninstall bersih | tidak ada integrasi; hapus manual |
+| Rekomendasi | **jalur utama** | jalur alternatif untuk pengguna tanpa hak root |
 
 ### 4.3 Linux
 - Berkas `.deb` mendeklarasikan `Depends: libwebkit2gtk-4.1, libgtk-3-0, libayatana-appindicator3-1` sehingga paket manager menangani prasyarat (dengan persetujuan pengguna di terminal/apt).
@@ -121,6 +158,10 @@ Setiap baris punya: centang (bisa dimatikan hanya untuk opsional), tautan "dari 
 | `E_PERMISSION` | butuh hak admin | jelaskan alasannya, jangan diam-diam elevation |
 | `E_FFMPEG_GPL` | FFmpeg sistem ber-GPL | gunakan bundel LGPL; peringatan lisensi |
 | `E_OFFLINE` | butuh unduh dependensi tapi tidak ada jaringan | tampilkan ukuran & opsi offline (unduh manual) |
+| `E_NOTARIZATION` | macOS: `spctl` menolak bundle | panduan "Open Anyway" + verifikasi tanda tangan; **jangan** menyuruh mematikan Gatekeeper |
+| `E_QUARANTINE` | macOS: atribut karantina menghalangi | panduan klik-kanan → Open sekali |
+| `E_ROSETTA_MISSING` | macOS arm64 menjalankan build x64 | tawarkan build arm64 |
+| `E_NO_SUDO` | Linux: dependensi perlu root | tampilkan perintah untuk disalin, jangan elevasi sendiri |
 
 ## 8. Batas yang diakui
 
@@ -128,9 +169,25 @@ Setiap baris punya: centang (bisa dimatikan hanya untuk opsional), tautan "dari 
 |---|---|
 | Installer tidak bisa "memasang tanpa izin" | Di Windows, pemasangan dependensi sistem memunculkan UAC; aplikasi tidak boleh melewatinya |
 | AppImage tidak bisa mendeklarasikan dependensi | Hanya bisa mendeteksi + memberi perintah |
+| macOS tidak punya hook pra-instal (NSIS) | Gerbang A di macOS berjalan di peluncur pertama; bundle sudah tersalin saat cek |
+| Gatekeeper bertindak sebelum aplikasi | Bila tidak dinotarisasi/menandatangani, pengguna memblokirnya lebih dulu; kita hanya bisa memberi panduan |
+| Paritas tidak berarti identik | Windows punya WebView2/VC++, macOS tidak; Linux punya deklarasi paket. Yang **sama** adalah lima kategori cek |
 | Blender terlalu besar untuk dibundel | 300+ MB; karena itu opsional dan hanya dideteksi |
 | Cek versi tidak sempurna | FFmpeg build kustom bisa tidak dikenali; verifikasi ulang saat render pertama |
 | Offline | Aplikasi inti tetap bisa dipasang; fitur yang butuh unduhan ditandai "butuh jaringan" |
+
+## 8b. Skrip uji paritas
+
+Paritas tidak boleh hanya jadi janji di dokumen. Skrip ini **gagal** bila ada OS yang kehilangan kategori cek atau jumlahnya timpang:
+
+```bash
+python3 db/check_parity.py
+# PASS windows / PASS macos / PASS linux
+# PASS keseimbangan jumlah per OS (selisih <= 1)
+# HASIL: LULUS
+```
+
+Skrip ini membaca `db/schema.sql` + `db/seed.sql` apa adanya, jadi ikut CI dan harus lulus sebelum rilis.
 
 ## 9. Uji wajib (QA)
 

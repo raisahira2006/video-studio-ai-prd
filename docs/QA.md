@@ -79,6 +79,9 @@
 | FR-16.7 | INS-12: setelah pemasangan, semua dependensi wajib diverifikasi ulang sebelum salin file |
 | FR-16.8–16.9 | INS-06: Blender tidak ada → fitur 3D nonaktif, Three.js tetap jalan |
 | FR-16.10 | INS-10: pemasangan gagal → `E_DEP_INSTALL_FAILED`, tidak melanjutkan |
+| FR-16.11 | INS-13: **uji paritas** — untuk tiap OS (windows/macos/linux) ada cek pada 5 kategori: os_version, arch, disk, package/runtime, binary; skrip uji gagal bila ada OS yang kurang kategori |
+| FR-16.12 | INS-14: macOS tanpa notarisasi → `E_NOTARIZATION` dengan panduan, tidak menonaktifkan Gatekeeper |
+| FR-16.13 | INS-15: Linux AppImage tanpa root → `E_NO_SUDO`, menampilkan perintah salin |
 
 ## 3. Skenario beban
 
