@@ -89,8 +89,10 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | S5-B eksekusi/penjadwalan | `render_queue_s5b` 14/14 | VERIFIED (linux) |
 | S5-C retry/backoff | `retry_s5c` 18/18 | VERIFIED (linux) |
 | S5-D resume setelah kill -9 | `resume_s5d` 3/3 (SIGKILL proses anak nyata) | VERIFIED (linux) |
-| S5-E1 assembly (mix AAC, concat) | belum dikerjakan | NOT VERIFIED |
-| S5-E2 burn ASS | **BLOCKED** — build FFmpeg tanpa libass; menunggu keputusan lisensi (`docs/BLOCKER-S5E-SUBTITLE.md`) | BLOCKED |
+| S5-E1 assembly (mix AAC, concat, mux) | `assembly_s5e1` 10/10 | VERIFIED (linux) |
+| S5-E2 burn ASS (libass) | `subtitles_s5e2` 11/11 + inspeksi frame | VERIFIED (linux) |
+| Provenance libass/FreeType/HarfBuzz/FriBidi/OpenH264 | paket sistem, belum dipin SHA-256 | **NOT VERIFIED** |
+| Font bundling untuk subtitle | belum ada font yang dibundel | DEFERRED |
 | Windows / macOS / CI | tidak dijalankan | **NOT VERIFIED** |
 
 ## 3. Perintah bukti (dapat diulang)

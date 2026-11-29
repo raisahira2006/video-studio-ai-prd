@@ -7,6 +7,7 @@
 //! dihitung dari berkas itu sendiri). Tidak ada salinan DDL di dalam crate ini —
 //! salinan kedua akan melenceng dan itulah yang ingin dicegah (IMPLEMENTATION §5).
 
+pub mod assembly;
 pub mod canon;
 pub mod db;
 pub mod encode;
@@ -21,6 +22,7 @@ pub mod render_queue;
 pub mod renderer;
 pub mod retry;
 pub mod script;
+pub mod subtitles;
 
 pub use db::{DbError, DbStatus, MIGRATIONS, SCHEMA_BASELINE_VERSION};
 

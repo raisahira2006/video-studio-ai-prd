@@ -48,9 +48,19 @@ SRC="$WORK/ffmpeg-${FFMPEG_VERSION}"
 
 # Konfigurasi minimal untuk kebutuhan aplikasi: demux/mux + rawvideo pipe +
 # subtitle (ass) + audio AAC. TANPA x264/x265/fdk-aac. Tidak ada --enable-gpl.
+#
+# CATATAN PENTING soal filter: FFmpeg MEMBUANG `--enable-filter` yang
+# dependensinya tidak ada, tanpa galat. Itulah yang terjadi pada `ass` sebelum
+# libass ditautkan — build "sukses" tetapi tanpa filter subtitle, dan
+# `-buildconf` tetap mencantumkannya. Karena itu setelah build skrip ini
+# memverifikasi CAPABILITIES wajib dari biner hasil (lihat bawah).
 CONFIGURE_ARGS=(
   --disable-gpl --disable-nonfree
   --disable-doc --disable-debug
+  # Fontconfig dibuang dengan sengaja: libass mencari font lewat
+  # `ass_set_fonts(ass_renderer, NULL, "sans-serif", ...)` → font default
+  # aplikasi, bukan font sistem. Tanpa fontconfig build lebih kecil dan
+  # dependensi rilis lebih sedikit (ADR-004 revisi 2026-11-30).
   --disable-autodetect
   --enable-static --disable-shared
   --enable-ffmpeg --enable-ffprobe --disable-ffplay
@@ -62,7 +72,27 @@ CONFIGURE_ARGS=(
   --enable-encoder=aac,libopenh264,mjpeg,ppm,rawvideo
   --enable-decoder=h264,aac,mjpeg,png,rawvideo
   --enable-filter=scale,crop,ass,fps,format,aresample,pad,setsar,null
+  # HarfBuzz untuk shaping teks non-Latin (Arab/Devanagari) di ASS.
+  --enable-libharfbuzz
+  # FriBiDi untuk teks RTL (Arab/Ibrani). LGPL-2.1+ — statis ke dalam biner
+  # FFmpeg LGPL: kewajiban sumber & replaceability dipenuhi lewat penawaran
+  # sumber FFmpeg beserta dependensinya (THIRD_PARTY_NOTICES.md).
+  --enable-libfribidi
 )
+
+# Kemampuan WAJIB pada biner hasil. Tanpa ini, filter yang dibuang FFmpeg
+# diam-diam baru ketahuan saat render pengguna gagal.
+REQUIRED_FILTERS=(ass subtitles amix concat aresample)
+REQUIRED_ENCODERS=(aac libopenh264)
+REQUIRED_DECODERS=(h264 aac)
+
+# libass wajib: burn subtitle ASS tidak mungkin tanpanya.
+if ! pkg-config --exists libass 2>/dev/null; then
+  echo "GAGAL: libass tidak ditemukan (pkg-config). Pasang libass-dev."
+  echo "Gate ini gagal-tertutup: tanpa libass filter 'ass' hilang tanpa galat."
+  exit 1
+fi
+CONFIGURE_ARGS+=(--enable-libass)
 
 echo "konfigurasi: ${CONFIGURE_ARGS[*]}"
 # libopenh264 hanya bila header tersedia; bila tidak, build tetap LGPL dan
@@ -80,6 +110,34 @@ mkdir -p "$OUT_DIR"
 cp "$SRC/ffmpeg" "$OUT_DIR/ffmpeg"
 cp "$SRC/ffprobe" "$OUT_DIR/ffprobe"
 chmod +x "$OUT_DIR/ffmpeg" "$OUT_DIR/ffprobe"
+
+# Verifikasi kemampuan biner hasil: `-buildconf` saja TIDAK cukup karena ia
+# melaporkan argumen yang diminta, bukan komponen yang benar-benar ada.
+echo "verifikasi kemampuan biner hasil..."
+FILTERS="$("$OUT_DIR/ffmpeg" -hide_banner -filters 2>&1)"
+ENCODERS="$("$OUT_DIR/ffmpeg" -hide_banner -encoders 2>&1)"
+DECODERS="$("$OUT_DIR/ffmpeg" -hide_banner -decoders 2>&1)"
+fail=0
+for f in "${REQUIRED_FILTERS[@]}"; do
+  if ! grep -qE "^[[:space:]]*[.A-Z|]{3}[[:space:]]+${f}[[:space:]]" <<<"$FILTERS"; then
+    echo "GAGAL: filter wajib '$f' tidak ada di biner hasil"; fail=1
+  fi
+done
+for e in "${REQUIRED_ENCODERS[@]}"; do
+  if ! grep -qE "^[[:space:]]*[A-Z.]{6}[[:space:]]+${e}[[:space:]]" <<<"$ENCODERS"; then
+    echo "GAGAL: encoder wajib '$e' tidak ada di biner hasil"; fail=1
+  fi
+done
+for d in "${REQUIRED_DECODERS[@]}"; do
+  if ! grep -qE "^[[:space:]]*[A-Z.]{6}[[:space:]]+${d}[[:space:]]" <<<"$DECODERS"; then
+    echo "GAGAL: decoder wajib '$d' tidak ada di biner hasil"; fail=1
+  fi
+done
+if [[ $fail -ne 0 ]]; then
+  echo "GAGAL: biner tidak memenuhi kemampuan wajib aplikasi (fail-closed)."
+  exit 1
+fi
+echo "OK  kemampuan: filter=${REQUIRED_FILTERS[*]}"
 
 # Verifikasi hasil + provenance lewat skrip Python (parsing teruji, bukan awk).
 python3 scripts/ffmpeg_provenance.py write "$OUT_DIR" "$SRC_CACHE/$TARBALL" || {

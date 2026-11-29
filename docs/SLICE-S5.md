@@ -17,6 +17,35 @@ Komponen dikerjakan & dicommit terpisah:
 | **S5-D** resume & pemulihan setelah interupsi | **DONE** |
 | S5-E assembly (mix AAC, ASS, concat) | belum |
 
+## S5-E1 — Assembly: mixing audio, concat, mux
+
+| Berkas | Isi |
+|---|---|
+| `crates/media-core/src/assembly.rs` | `mix_audio` (amix + aresample → AAC), `concat_segments` (filter concat, resolusi wajib sama), `mux_av`, `require_filters`/`available_filters`, `TempGuard` (atomik `.part` → rename, dibersihkan saat gagal) |
+
+Bukti: `assembly_s5e1` **10/10** — filter `ass/subtitles/amix/concat/aresample`
+terbukti ADA di biner; mix menghasilkan AAC 48kHz stereo sesuai spesifikasi;
+segmen beda resolusi/segmen tanpa video **ditolak** (bukan diperkecil diam-diam);
+concat 2×1s → ~2s; mux menambahkan audio AAC; ffmpeg gagal → tidak ada output
+maupun file `.part` tertinggal.
+
+## S5-E2 — Burn subtitle ASS
+
+| Berkas | Isi |
+|---|---|
+| `crates/media-core/src/subtitles.rs` | `build_ass` (header+style+events, sanitasi teks), `escape_filter_path` (`:`/`\`/`'` untuk path filter), `write_ass` (atomik), `burn` (verifikasi frame berubah) |
+| `scripts/build-ffmpeg-lgpl.sh` | libass + HarfBuzz + FriBidi; verifikasi **kemampuan biner** (bukan hanya `-buildconf`) |
+
+Bukti: `subtitles_s5e2` **11/11** — ASS valid (centisecond, jam, play-res);
+dialog kosong/waktu mundur ditolak; teks pengguna **tidak bisa** menyuntik
+override `{\pos}`; escaping path Windows (`C:\...`) & apostrof; burn mengubah
+piksel tapi durasi/resolusi tetap; ASS hilang/kosong ditolak; dialog di luar
+durasi video **terdeteksi** sebagai "tidak tergambar" (bukan sukses palsu);
+biner tanpa filter `ass` ditolak lebih awal.
+
+Bukti visual (inspeksi frame hasil burn) juga dilakukan: teks putih ber-outline
+tampil di bagian bawah video 1080×1920.
+
 ## S5-D — Resume & pemulihan setelah interupsi
 
 | Berkas | Isi |
