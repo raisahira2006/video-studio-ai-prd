@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core'
 import type { AppInfo as AppInfoT, DbStatusPayload } from '@videostudio/contracts'
 import { appInfo, dbStatus, isTauri } from './ipc'
 import './styles.css'
+import { Kanban, NewProject } from './features'
 
 /**
  * S0 juga menampilkan **status fondasi**: DB terbuka, versi skema, integrity.
@@ -90,12 +91,60 @@ function Foundation() {
         </section>
       )}
 
+      {db && db.ok && <Studio />}
+
       {info && (
         <footer className="muted mono">
           {info.name} {info.version} · Tauri {info.tauriVersion} · {info.platform}/{info.arch}
         </footer>
       )}
     </main>
+  )
+}
+
+/**
+ * Bagian produk (S7): workspace → papan proyek + proyek baru.
+ *
+ * Sengaja tidak menyimpan state bisnis di sini: semua guard & transisi ada di
+ * server (`project_next_step` / `project_set_stage`). UI hanya menampilkan
+ * alasan blokir yang dikirim server.
+ */
+function Studio() {
+  const [workspaces, setWorkspaces] = useState<{ id: string; name: string }[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [ws, setWs] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => {
+    if (!isTauri()) return
+    invoke<{ id: string; name: string }[]>('workspace_list')
+      .then((rows) => {
+        setWorkspaces(rows)
+        // `noUncheckedIndexedAccess` aktif: elemen ke-0 bertipe mungkin-undefined.
+        const first = rows[0]
+        if (first && !ws) setWs(first.id)
+      })
+      .catch((e: unknown) => setError(String(e)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick])
+
+  if (error) {
+    return (
+      <section className="card warn" role="alert">
+        <strong>Fitur tidak dapat dimuat</strong>
+        <p>{error}</p>
+      </section>
+    )
+  }
+  if (!workspaces) return <section className="card">Memuat workspace…</section>
+  if (!ws) return <section className="card">Belum ada workspace.</section>
+
+  return (
+    <section className="studio">
+      <NewProject workspaceId={ws} onCreated={() => setTick((t) => t + 1)} />
+      {/* key agar kanban memuat ulang saat proyek baru dibuat */}
+      <Kanban key={`${ws}-${tick}`} workspaceId={ws} />
+    </section>
   )
 }
 

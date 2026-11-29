@@ -132,7 +132,8 @@ impl CheckReport {
 }
 
 /// Fakta mesin yang dikumpulkan pemanggil (installer/first-run).
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct MachineFacts {
     pub os: Option<String>,
     pub os_version: Option<String>,

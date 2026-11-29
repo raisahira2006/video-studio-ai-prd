@@ -4,7 +4,7 @@
 #
 #   T1 proses      — proses hidup, tidak panic, shutdown SIGTERM bersih.
 #   T2 persistensi — DB di AppDataDir dibuat saat startup dengan baseline +
-#                    migrasi 002 + history versi 2.
+#                    migrasi 002/003 + history versi sesuai rencana migrasi.
 #   T3 IPC         — webview memanggil `app_db_status` dan `app_info` lewat
 #                    `invoke` dan menerima jawaban. Bukti: `smoke-marker.json`
 #                    yang HANYA ditulis command `smoke_marker` (didaftarkan
@@ -81,8 +81,10 @@ if [[ -n "$M" ]]; then
   ok "T3 marker IPC ditulis oleh smoke_marker"
   ok "T3 marker IPC: $M"
   [[ "$M" == *'"dbOk":true'* ]] && ok "T3 app_db_status → ok=true" || bad "T3 app_db_status tidak ok"
-  [[ "$M" == *'"schemaVersion":2'* ]] && ok "T3 versi skema via IPC = 2" || bad "T3 versi skema via IPC salah"
+  [[ "$M" == *"\"schemaVersion\":3"* ]] && ok "T3 versi skema via IPC = 3" || bad "T3 versi skema via IPC salah (harap 3)"
   [[ "$M" == *'"appVersion":"0.1.0"'* ]] && ok "T3 app_info → versi 0.1.0" || bad "T3 app_info versi salah"
+  # Command fitur (S7+) di proses nyata: harus "ok:<n>" (DB punya ≥1 workspace dari seed).
+  [[ "$M" == *'"featureWorkspaceList":"ok:'* ]] && ok "T3 command fitur workspace_list hidup" || bad "T3 workspace_list gagal: $(grep -o '"featureWorkspaceList":"[^"]*"' <<<"$M")"
 else
   bad "T3 marker IPC tidak muncul dalam 70 detik"
 fi
@@ -93,8 +95,11 @@ fi
 T="$(DBQ "SELECT COUNT(*) FROM sqlite_master WHERE type='table'")"
 IL="$(DBQ "SELECT COUNT(*) FROM sqlite_master WHERE name='item_library_event'")"
 [[ "$T" == "60" ]] && ok "T2 tabel=$T (53 baseline non-internal + item_library_event + item_library_state + schema_migrations + 4 internal sqlite_*)" || bad "T2 tabel='$T', harap 60"
-[[ "$V" == "2"  ]] && ok "T2 history versi=$V" || bad "T2 history versi='$V', harap 2"
+# Versi tertinggi mengikuti rencana migrasi di media-core (003 sejak S5-A).
+[[ "$V" == "3"  ]] && ok "T2 history versi=$V" || bad "T2 history versi='$V', harap 3"
 [[ "$IL" == "1" ]] && ok "T2 migrasi 002 diterapkan" || bad "T2 tabel migrasi 002 tidak ada"
+IDX="$(DBQ "SELECT COUNT(*) FROM sqlite_master WHERE name='ux_unit_request'")"
+[[ "$IDX" == "1" ]] && ok "T2 migrasi 003 diterapkan (indeks antrean)" || bad "T2 indeks migrasi 003 tidak ada"
 
 # ---------------------------------------------------------------- T1 shutdown
 kill -TERM "$PID" 2>/dev/null

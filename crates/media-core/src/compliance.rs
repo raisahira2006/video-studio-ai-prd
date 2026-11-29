@@ -20,7 +20,8 @@
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Severity {
     Info,
     Warning,
@@ -58,7 +59,8 @@ pub struct Rule {
     pub source_url: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Finding {
     pub rule_code: String,
     pub severity: Severity,
@@ -70,7 +72,8 @@ pub struct Finding {
 
 /// Fakta yang dievaluasi. Semua opsional: `None` berarti "tidak diketahui",
 /// dan aturan yang membutuhkannya akan memicu temuan (bukan lulus diam-diam).
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Facts {
     pub ai_level: Option<u8>,
     pub duration_s: Option<f64>,
@@ -474,7 +477,8 @@ pub fn evaluate_rule(rule: &Rule, facts: &Facts) -> Outcome {
 }
 
 /// Hasil evaluasi satu ruleset.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Report {
     pub status: &'static str,
     pub findings: Vec<Finding>,

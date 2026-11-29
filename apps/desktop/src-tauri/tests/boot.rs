@@ -106,3 +106,37 @@ fn app_info_matches_package() {
     assert!(i.tauri_version.starts_with("2."));
     assert_eq!(i.platform, std::env::consts::OS);
 }
+
+/// Review S12: daftar command fitur harus sinkron dengan yang didaftarkan.
+///
+/// Pendaftaran sungguhan hanya bisa dibuktikan di proses nyata
+/// (`scripts/smoke-desktop.sh`). Yang bisa dijaga di sini: tidak ada command
+/// yang dijanjikan di `FEATURE_COMMANDS` tetapi lupa didaftarkan, dan sebaliknya.
+#[test]
+fn every_feature_command_is_registered_in_build() {
+    let src = include_str!("../src/lib.rs");
+    for cmd in video_studio_lib::commands::feature::FEATURE_COMMANDS {
+        let needle = format!("commands::feature::{cmd}");
+        assert!(
+            src.contains(&needle),
+            "command '{cmd}' tidak terdaftar di lib.rs"
+        );
+    }
+    // Jumlah kemunculan = 2 (debug & release handler) per command.
+    for cmd in video_studio_lib::commands::feature::FEATURE_COMMANDS {
+        let needle = format!("commands::feature::{cmd},");
+        let n = src.matches(&needle).count();
+        assert_eq!(n, 2, "command '{cmd}' muncul {n}× (harus 2: debug+release)");
+    }
+}
+
+/// Setiap command fitur yang butuh DB harus menolak dengan jelas saat DB
+/// belum siap, bukan panic.
+#[test]
+fn feature_commands_fail_closed_without_db() {
+    use tauri::Manager;
+    let app = app();
+    let state = app.state::<video_studio_lib::state::AppState>();
+    let e = video_studio_lib::commands::feature::workspace_list_for_test(&state).unwrap_err();
+    assert!(e.contains("E_DB_UNAVAILABLE"), "{e}");
+}

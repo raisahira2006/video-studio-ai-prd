@@ -348,7 +348,8 @@ pub fn request_hash(
     crate::sha256_hex(format!("{job}|{shot}|{kind}|{prompt}|{model}|{price_snapshot}").as_bytes())
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NewUnit {
     pub shot_id: String,
     pub kind: String,
@@ -432,6 +433,26 @@ pub fn assert_script_hash_current(conn: &Connection, job_id: &str) -> Result<(),
     if approved != job_hash {
         return Err(QueueError::Invalid(
             "E_APPROVAL_STALE: script_hash job tidak sama dengan approval".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Gate approval di lapisan proyek sebelum job dibuat (dipakai IPC
+/// `render_create`): `script_hash` yang dikirim harus sama dengan approval
+/// terbaru. Versi job-level (`assert_script_hash_current`) tetap dipakai untuk
+/// job yang sudah ada.
+pub fn assert_script_hash_current_for(
+    conn: &Connection,
+    project_id: &str,
+    script_hash: &str,
+) -> Result<(), QueueError> {
+    let approved = crate::script::render_gate(conn, project_id)
+        .map_err(|e| QueueError::Invalid(format!("E_APPROVAL_STALE: {e}")))?;
+    if approved != script_hash {
+        return Err(QueueError::Invalid(
+            "E_APPROVAL_STALE: script berubah setelah approval; setujui ulang sebelum render"
+                .into(),
         ));
     }
     Ok(())

@@ -148,7 +148,8 @@ impl ImportSpec {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Imported {
     pub asset_id: String,
     pub sha256: String,

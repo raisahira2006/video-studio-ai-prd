@@ -189,6 +189,19 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | Updater (INS-*) otomatis | belum diimplementasikan | DEFERRED |
 | Uji di mesin Windows/macOS asli | tidak tersedia | **NOT VERIFIED** |
 
+### Integrasi aplikasi (IPC + UI + end-to-end)
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| 29 command IPC fitur terdaftar (debug & release) | `boot` 8/8 (`every_feature_command_is_registered_in_build`) | VERIFIED (linux) |
+| Command menolak dengan `E_DB_UNAVAILABLE` saat DB belum siap | `feature_commands_fail_closed_without_db` | VERIFIED |
+| Command fitur hidup di **proses aplikasi nyata** | `smoke-desktop.sh` 13/13, marker `featureWorkspaceList":"ok:1"` | VERIFIED (linux/Xvfb) |
+| Alur penuh wizard→render→artefak MP4 ber-audio | `e2e_pipeline` 3/3 (MP4 nyata, AAC, 192×336, durasi benar) | VERIFIED (linux) |
+| Kegagalan unit menghentikan pipeline | `failing_unit_stops_the_pipeline_without_completing` | VERIFIED |
+| Pemulihan crash lalu selesai dengan artefak | `recover_then_finish_yields_same_artifact` | VERIFIED |
+| UI: papan kanban + wizard dalam webview (klik nyata) | build TS lulus; interaksi belum diuji otomatis | **PARTIAL** |
+| Provider AI nyata (TTS/gambar) melalui eksekutor unit | eksekutor sintetis dipakai di uji | **NOT VERIFIED** |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash

@@ -88,3 +88,58 @@ footer {
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
+
+/* S7: papan kanban + wizard + panel proyek */
+.studio {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(180px, 1fr);
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+.column {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.5rem;
+  min-height: 120px;
+}
+.column h3 {
+  font-size: 0.85rem;
+  margin: 0.25rem 0 0.5rem;
+}
+.project {
+  margin-bottom: 0.5rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.project button {
+  justify-self: start;
+}
+.wizard {
+  margin-top: 1rem;
+}
+.wizard fieldset {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin: 0.75rem 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.small {
+  font-size: 0.82rem;
+}
+input,
+select {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+}
