@@ -10,7 +10,11 @@
 pub mod db;
 pub mod encode;
 pub mod ffmpeg_gate;
+pub mod keychain;
+pub mod pricing;
 pub mod probe;
+pub mod provider;
+pub mod provider_store;
 pub mod renderer;
 
 pub use db::{DbError, DbStatus, MIGRATIONS, SCHEMA_BASELINE_VERSION};

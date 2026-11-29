@@ -59,6 +59,17 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | WebGPU opt-in | belum diimplementasikan (di luar S2) | DEFERRED |
 | GitHub Actions | belum berjalan | **NOT VERIFIED** |
 
+### S3 — Provider & biaya
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| Adapter + klasifikasi error | `cargo test --test provider_s3` 19/19 (respons rekaman) | VERIFIED (linux) |
+| Estimasi, snapshot, ledger | `cargo test --test provider_store_s3` 10/10 (DB+seed nyata) | VERIFIED (linux) |
+| Keychain OS (libsecret/DPAPI/Keychain) | logika diuji dengan MemoryStore; `keyring` belum diintegrasikan | **NOT VERIFIED** |
+| Panggilan provider sungguhan (BYOK) | tidak ada kunci & biaya milik pengguna → tidak diuji | **NOT VERIFIED** |
+| Windows / macOS | n/a untuk modul murni, tetapi keychain OS berbeda per platform | **NOT VERIFIED** |
+| GitHub Actions | belum berjalan | **NOT VERIFIED** |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash
