@@ -23,6 +23,7 @@ pub mod render_queue;
 pub mod renderer;
 pub mod retry;
 pub mod script;
+pub mod stage;
 pub mod subtitles;
 
 pub use db::{DbError, DbStatus, MIGRATIONS, SCHEMA_BASELINE_VERSION};

@@ -106,6 +106,17 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | `check_kind` tanpa mesin tidak pernah "lulus" | `Unsupported` → `fail` bila error | VERIFIED |
 | Preflight gate di lapisan UI/render | belum disambungkan | NOT VERIFIED |
 
+### S7 — UI inti (bertahap)
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| Mesin status proyek (satu command untuk wizard & kanban, §2.1) | `stage_s7` 21/21 | VERIFIED (linux) |
+| Guard: brief, script, asset per shot, template slot, approval, preflight, estimate, ready variant, render running | semua punya jalur boleh/ditolak | VERIFIED |
+| Kanban board & kolom sesuai FSD S-06 | `kanban_board_excludes_archived_and_other_workspaces` | VERIFIED |
+| Panel antrean render (data) | `queue_rows_report_progress_and_errors` | VERIFIED |
+| UI React wizard/kanban/editor | belum dibangun (butuh keputusan lingkup) | NOT VERIFIED |
+| Uji pilot 5 pengguna (G-1.1) | tidak dapat dijalankan tanpa manusia | NOT VERIFIED |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash

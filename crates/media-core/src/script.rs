@@ -150,7 +150,14 @@ pub fn insert_generated(
         |r| r.get(0),
     )?;
     let hash = canon::approved_content_hash(content)?;
-    let id = format!("scr_{}", &hash[..16]);
+    // ID harus unik per baris, bukan per konten: dua proyek boleh punya script
+    // dengan isi identik (mis. template yang sama), dan hash konten saja akan
+    // menabrak PRIMARY KEY. Proyek + versi + hash menjamin unik tanpa membuang
+    // informasi bahwa isinya sama.
+    let id = format!(
+        "scr_{}",
+        &crate::sha256_hex(format!("{project_id}|{next}|{hash}").as_bytes())[..20]
+    );
     let canonical = canon::canonicalize(&canon::normalize_value(content))?;
     conn.execute(
         "INSERT INTO script (id, project_id, version, status, language, content_md, content_json,
@@ -194,7 +201,11 @@ pub fn update_content(
         return Ok(prev);
     }
     let next = prev.version + 1;
-    let id = format!("scr_{}", &hash[..16]);
+    // Sama seperti `insert_generated`: unik per proyek+versi+hash, bukan per hash.
+    let id = format!(
+        "scr_{}",
+        &crate::sha256_hex(format!("{project_id}|{next}|{hash}").as_bytes())[..20]
+    );
     conn.execute(
         "INSERT INTO script (id, project_id, version, status, language, content_md, content_json)
          SELECT ?1, ?2, ?3, 'edited', language, ?4, ?5 FROM script WHERE id = ?6",
