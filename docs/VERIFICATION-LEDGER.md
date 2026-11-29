@@ -1,0 +1,81 @@
+# VERIFICATION-LEDGER — bukti per slice & verifikasi lintas platform tertunda
+
+**Tujuan:** satu tempat yang mencatat **apa yang benar-benar terbukti** per slice,
+di mana, dan apa yang **belum**. Tidak ada satu pun status di sini yang boleh
+dinaikkan tanpa bukti yang bisa dijalankan ulang.
+
+**Alasan dokumen ini ada:** CI GitHub belum dapat diaktifkan (token OAuth tidak
+punya scope `workflow`; `.github/workflows/` ditolak saat push). Implementasi
+lanjut dengan bukti **lokal Linux** saja sampai otorisasi tersedia. Dokumen ini
+mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
+
+## 1. Definisi status
+
+| Status | Arti |
+|---|---|
+| **VERIFIED (linux)** | Diuji & lulus di host Linux ini, dengan perintah yang tercatat di §3. |
+| **VERIFIED (repo)** | Gerbang repo (`scripts/verify.sh`) lulus pada commit itu. |
+| **NOT VERIFIED** | Tidak ada bukti di platform itu. Dilarang diklaim lulus. |
+| **DEFERRED** | Sengaja dipindah ke slice lain (dicatat di IMPLEMENTATION.md). |
+| **SIMULATED** | Diperiksa secara statis (parse/tipe/lint), bukan dijalankan di platform itu. |
+
+## 2. Ledger per slice
+
+### S0 — Fondasi
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| Implementasi + uji lokal | `cargo test --workspace` 22 lulus (dijalankan ulang pada commit `bf50736`, lalu pada commit S1) | VERIFIED (linux) |
+| Gerbang repo | `scripts/verify.sh` LULUS (5 gerbang) | VERIFIED (repo) |
+| Smoke proses nyata | Xvfb: T1 hidup / T2 persistensi (60 tabel, history v2) / **T3 IPC end-to-end** | VERIFIED (linux) |
+| Windows | tidak pernah dijalankan | **NOT VERIFIED** |
+| macOS | tidak pernah dijalankan | **NOT VERIFIED** |
+| GitHub Actions | 0 workflow terdaftar di repo; push ditolak tanpa scope `workflow` | **NOT VERIFIED** |
+| Risiko bila tidak diverifikasi | SQLite bundled (`rusqlite`) di Windows/macOS; WebView2/WKWebView belum terbukti memuat bundel frontend | Menahan klaim siap rilis |
+
+### S1 — Media core
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| Gate FFmpeg | `cargo test -p media-core --test ffmpeg_gate` 8/8, memakai biner nyata + provenance | VERIFIED (linux) |
+| Encode + probe | `cargo test -p media-core --test media_s1` 8/8; 5 detik solid → MP4, ffprobe: h264 192×336 30fps 5.0s 150 frame | VERIFIED (linux) |
+| Gerbang repo | `scripts/verify.sh` LULUS | VERIFIED (repo) |
+| Kepatuhan lisensi build | ffmpeg-7.1.1, sha256 sumber `733984395e…`, `--disable-gpl --disable-nonfree`, provenance mencatat sha biner | VERIFIED (linux, satu build) |
+| Reproducible build | tidak diuji, `provenance.json` mencatat `false` | **NOT VERIFIED** |
+| Encoder hardware (VT/MF/VAAPI/NVENC) | hanya jalur software `libopenh264` yang diuji | **NOT VERIFIED** |
+| Mux audio / subtitle burn | dipindah resmi ke S5 (IMPLEMENTATION.md) | DEFERRED |
+| Windows | FFmpeg belum dibangun/diuji; `h264_mf` belum diuji | **NOT VERIFIED** |
+| macOS | FFmpeg belum dibangun/diuji; `h264_videotoolbox` belum diuji | **NOT VERIFIED** |
+| GitHub Actions | belum berjalan | **NOT VERIFIED** |
+
+## 3. Perintah bukti (dapat diulang)
+
+```bash
+export PATH=$HOME/.cargo/bin:$PATH
+export VS_FFMPEG=$PWD/build/ffmpeg-7.1.1-linux-x86_64/ffmpeg
+export VS_FFPROBE=$PWD/build/ffmpeg-7.1.1-linux-x86_64/ffprobe
+FFMPEG_VERSION=7.1.1 \
+FFMPEG_SHA256=733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1 \
+  bash scripts/build-ffmpeg-lgpl.sh      # hanya bila build/ belum ada
+cargo test --workspace --all-targets
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+bash scripts/verify.sh
+npm test && npm run build
+bash scripts/smoke-desktop.sh            # Linux + Xvfb
+```
+
+## 4. Rencana revalidasi (setelah otorisasi `workflow` tersedia)
+
+1. `gh auth refresh -h github.com -s workflow` (pemilik akun) atau tambah
+   `.github/workflows/verify.yml` lewat UI GitHub dari `docs/ci/verify.yml`.
+2. Push commit yang berisi workflow; tunggu matriks Ubuntu/Windows/macOS.
+3. Catat kegagalan nyata, perbaiki, ulangi. Jangan menurunkan gerbang.
+4. Perbarui tabel §2: setiap **NOT VERIFIED** harus berubah status dengan bukti
+   atau tetap NOT VERIFIED.
+5. Slice yang CI-nya menyingkap cacat dibuka kembali dan diperbaiki sebelum audit rilis.
+
+## 5. Status rilis
+
+**Belum READY FOR RELEASE.** Bukti lintas platform dan CI belum ada; ledger ini
+adalah dasar penilaian akhir.

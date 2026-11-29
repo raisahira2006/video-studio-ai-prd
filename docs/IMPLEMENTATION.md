@@ -20,11 +20,11 @@ determinisme render, WebGL di WebView) terbukti paling awal, sebelum UI banyak.
 | # | Slice | Isi | Bukti selesai | Risiko yang dijawab |
 |---|---|---|---|---|
 | **S0** | Fondasi | Monorepo, `cargo workspace`, Tauri 2 shell, SQLite + migrasi `001`, `schema.sql` dimuat apa adanya, CI 3 OS | `db/tests/conformance.py` lulus di CI semua OS; app membuka window kosong | Paritas SQLite desktop |
-| **S1** | Media core | probe (ffprobe), decode, encode H.264, mux, pipe frame streaming | render 5 detik warna solid → MP4 valid, `ffprobe` cocok; `ffmpeg -version` LGPL gate | ADR-004 (lisensi), NFR-03 (memori) |
+| **S1** | Media core | probe (ffprobe), validasi media, decode, pipe frame streaming, encode H.264, mux kontainer **dasar** (cukup untuk memvalidasi pipeline encode) — _audio mixing/assembly & subtitle burn dipindah ke S5_ | render 5 detik warna solid → MP4 valid, `ffprobe` cocok; gate kepatuhan FFmpeg (`-buildconf` + provenance, bukan string versi) | ADR-004 (lisensi), NFR-03 (memori) |
 | **S2** | Renderer deterministik | sidecar Node + Playwright, kontrak `__seek(t)`, 1 template uji | frame ke-`i` dua kali → hash PNG identik di 3 WebView + SwiftShader (QA-RD-01) | ADR-005/015 |
 | **S3** | Provider & biaya | adapter LLM/TTS/image, keychain, `render.estimate`, ledger, snapshot harga | uji adapter dengan rekaman HTTP; estimasi vs aktual pada 3 panggilan | D3, D9 |
 | **S4** | Pipeline script | brief → hook → script → shot; approval gate + hash | INV-01 diuji: render ditolak tanpa hash sama | D8 |
-| **S5** | Render end-to-end | queue di DB, resume, retry/backoff, assembly | kill -9 saat render → resume 0 unit hilang; regenerasi 1 shot = 1 panggilan | D5, NFR-04 |
+| **S5** | Render end-to-end | queue di DB, resume, retry/backoff, **assembly: mixing audio AAC, burn subtitle ASS, concat** | kill -9 saat render → resume 0 unit hilang; regenerasi 1 shot = 1 panggilan | D5, NFR-04 |
 | **S6** | Compliance | evaluator ruleset, 34 rule, preflight gate | CP-01..CP-09; dua skenario blokir wajib | D11, D12 |
 | **S7** | UI inti | wizard (11 langkah), kanban, script editor, compliance panel, render queue | 5 pengguna pilot menyelesaikan 1 short (G-1.1) | D13 |
 | **S8** | Asset & template | import, dedupe, stok, template berparameter, varian ratio | EXP-01..04 | D14 |
