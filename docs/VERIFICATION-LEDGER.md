@@ -200,7 +200,9 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | Kegagalan unit menghentikan pipeline | `failing_unit_stops_the_pipeline_without_completing` | VERIFIED |
 | Pemulihan crash lalu selesai dengan artefak | `recover_then_finish_yields_same_artifact` | VERIFIED |
 | UI: papan kanban + wizard dalam webview (klik nyata) | build TS lulus; interaksi belum diuji otomatis | **PARTIAL** |
-| Provider AI nyata (TTS/gambar) melalui eksekutor unit | eksekutor sintetis dipakai di uji | **NOT VERIFIED** |
+| Eksekutor produksi (provider → asset) | `executor_s13` 8/8 (HttpTransport diinjeksi) | VERIFIED (linux) |
+| Provider AI sungguhan (kunci nyata, jaringan) | tidak dipanggil — butuh kunci pengguna & biaya | **NOT VERIFIED** |
+| Unduh media via URL provider | dilaporkan `E_MEDIA_URL_PENDING`, belum diunduh | DEFERRED |
 
 ## 3. Perintah bukti (dapat diulang)
 

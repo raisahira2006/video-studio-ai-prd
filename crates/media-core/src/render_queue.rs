@@ -73,6 +73,9 @@ pub struct UnitRef {
     pub shot_id: String,
     pub kind: String,
     pub attempts: u32,
+    /// Model yang dipakai unit (bila ada) — dipakai eksekutor untuk mencatat
+    /// provenance asset, bukan untuk memilih model.
+    pub model_id: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -108,21 +111,21 @@ fn claim_next(conn: &Connection, job_id: &str) -> Result<Option<UnitRef>, RunErr
     if running > 0 {
         return Ok(None);
     }
-    let cand: Option<(String, String, String, u32)> = conn
+    let cand: Option<(String, String, String, u32, Option<String>)> = conn
         .query_row(
             // Urutan eksekusi = urutan shot (`shot.order_index`), bukan id acak
             // atau `started_at` yang semua NULL. Mengandalkan urutan baris
             // membuat shot 2 bisa dikerjakan sebelum shot 0.
-            "SELECT u.id, u.shot_id, u.kind, u.attempts
+            "SELECT u.id, u.shot_id, u.kind, u.attempts, u.model_id
              FROM render_unit u JOIN shot s ON s.id = u.shot_id
              WHERE u.job_id = ?1 AND u.state = 'queued'
              ORDER BY s.order_index, u.kind, u.id
              LIMIT 1",
             [job_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )
         .optional()?;
-    let Some((id, shot_id, kind, attempts)) = cand else {
+    let Some((id, shot_id, kind, attempts, model_id)) = cand else {
         return Ok(None);
     };
     // Klaim hanya berhasil bila state masih 'queued' — mencegah dua klaim.
@@ -141,6 +144,7 @@ fn claim_next(conn: &Connection, job_id: &str) -> Result<Option<UnitRef>, RunErr
         shot_id,
         kind,
         attempts,
+        model_id,
     }))
 }
 

@@ -64,6 +64,10 @@ pub const ALLOWED_EXT: &[&str] = &[
 pub fn kind_for_ext(ext: &str) -> Option<&'static str> {
     Some(match ext {
         "mp4" | "webm" | "mov" => "video",
+        "glb" => "three_scene",
+        "blend" => "blender_render",
+        "gif" => "image",
+        "ogg" => "audio",
         "png" | "jpg" | "jpeg" | "webp" => "image",
         "wav" | "mp3" | "flac" | "m4a" => "audio",
         "srt" => "subtitle",

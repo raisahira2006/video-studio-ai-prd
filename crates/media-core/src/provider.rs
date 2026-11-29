@@ -122,6 +122,22 @@ fn compact_error(body: &serde_json::Value, status: u16) -> String {
     }
 }
 
+impl std::fmt::Display for ProviderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Ringkasan saja: tidak pernah memuat header/kunci.
+        match self {
+            ProviderError::Retryable => write!(f, "gangguan sementara (5xx/timeout)"),
+            ProviderError::RateLimited { retry_after_s } => match retry_after_s {
+                Some(s) => write!(f, "429 dibatasi ({s}s)"),
+                None => write!(f, "429 dibatasi"),
+            },
+            ProviderError::AuthFailed => write!(f, "kredensial ditolak (401/403)"),
+            ProviderError::InvalidRequest(m) => write!(f, "permintaan tidak valid: {m}"),
+            ProviderError::Fatal(m) => write!(f, "galat fatal: {m}"),
+        }
+    }
+}
+
 /// Batas atas body respons yang mau dibaca (mencegah respons raksasa memakan RAM).
 pub const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 
