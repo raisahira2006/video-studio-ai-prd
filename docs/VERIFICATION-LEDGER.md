@@ -158,6 +158,22 @@ mencegah bukti lokal diperlakukan seolah-olah bukti tiga platform.
 | Offline 30 hari (PK-03 waktu dimajukan) | perilaku modul: tidak ada fetch mandiri | VERIFIED (by design, bukan uji jam) |
 | Fork paket (PK-04), library resep/script (LIB-01..09) | belum diimplementasikan | NOT VERIFIED |
 
+### S11 — adaptif
+
+| Aspek | Bukti | Status |
+|---|---|---|
+| AD-02 CSV: baris rusak dicatat (`rows_skipped`), tidak crash | `adaptive_s11` 17/17 | VERIFIED (linux) |
+| AD-03 metrik kosong → NULL + `unavailable_json`, tidak pernah estimasi | idem | VERIFIED |
+| AD-04 dua variabel ditolak; hipotesis wajib sebelum arm | idem | VERIFIED |
+| AD-05 n=9 tidak mengubah bobot; n=10 boleh | idem | VERIFIED |
+| AD-06 α = n/(n+k); effective = prior×(1−α)+observed×α (angka dokumen: 0.6 / 0.5 / 0.7) | idem | VERIFIED |
+| AD-07 revisi selalu `proposed`; bobot belum berubah sebelum approve | idem | VERIFIED |
+| AD-08 approve mengaktifkan bobot; reject tidak mengubah perilaku | idem | VERIFIED |
+| AD-10 perbandingan jendela waktu sama (7v7) | idem | VERIFIED |
+| AD-01 daftar akun kanal per workspace (UI) | skema ada, UI belum | NOT VERIFIED |
+| AD-09 rollback kerangka (bobot kembali ke versi sebelumnya) | belum diimplementasikan | NOT VERIFIED |
+| Impor metrik via API platform | di luar cakupan (CSV manual) | DEFERRED |
+
 ## 3. Perintah bukti (dapat diulang)
 
 ```bash

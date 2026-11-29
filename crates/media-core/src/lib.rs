@@ -7,6 +7,7 @@
 //! dihitung dari berkas itu sendiri). Tidak ada salinan DDL di dalam crate ini —
 //! salinan kedua akan melenceng dan itulah yang ingin dicegah (IMPLEMENTATION §5).
 
+pub mod adaptive;
 pub mod assembly;
 pub mod assets;
 pub mod canon;
