@@ -73,6 +73,12 @@
 | FR-15.8 | E3D-08: `needsRealMesh=true` + Blender tidak ada → `E_BLENDER_MISSING` dengan opsi Three.js |
 | FR-15.9 | E3D-09: teardown tidak menyimpan script referensi; daftar diambil/tidak diambil terisi |
 | FR-15.10 | E3D-10: laporan render memuat fps terukur, biaya, dan bagian "tidak diperiksa" |
+| FR-16.1–16.3 | INS-01/02: mesin tanpa WebView2 → dialog; menolak → 0 berkas aplikasi tertulis |
+| FR-16.4 | INS-09: mesin lengkap → tidak ada pemasangan apa pun |
+| FR-16.5 | INS-11: perintah pemasangan tidak memuat `--accept-*-agreements` / `-y` untuk dependensi sistem |
+| FR-16.7 | INS-12: setelah pemasangan, semua dependensi wajib diverifikasi ulang sebelum salin file |
+| FR-16.8–16.9 | INS-06: Blender tidak ada → fitur 3D nonaktif, Three.js tetap jalan |
+| FR-16.10 | INS-10: pemasangan gagal → `E_DEP_INSTALL_FAILED`, tidak melanjutkan |
 
 ## 3. Skenario beban
 

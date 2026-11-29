@@ -10,7 +10,7 @@ Bukan kode aplikasi. Ini sumber kebenaran yang bisa langsung dipakai untuk imple
 
 | Path | Isi |
 |---|---|
-| [`docs/PRD.md`](docs/PRD.md) | Product requirements: tujuan, persona, aturan, FR-01..FR-15, NFR, DoD |
+| [`docs/PRD.md`](docs/PRD.md) | Product requirements: tujuan, persona, aturan, FR-01..FR-16, NFR, DoD |
 | [`docs/RESEARCH.md`](docs/RESEARCH.md) | Riset pasar, komunitas, repo, stack, harga, **kepatuhan platform** |
 | [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) | Aturan Shopee / YouTube / Instagram / Facebook / TikTok untuk video affiliate |
 | [`docs/PACKS.md`](docs/PACKS.md) | Paket berversi: skill, resep, **playbook algoritma** — perbarui/fork/tambah/rollback |
@@ -31,10 +31,11 @@ Bukan kode aplikasi. Ini sumber kebenaran yang bisa langsung dipakai untuk imple
 | [`docs/QA.md`](docs/QA.md) | Traceability FR→uji, skenario beban, DoD |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Aset, ancaman, kontrol, respons insiden |
 | [`docs/OPS.md`](docs/OPS.md) | Build gate, rilis, runbook |
+| [`docs/INSTALL.md`](docs/INSTALL.md) | **Cek requirement sebelum pasang**, persetujuan user per item, alur installer & first-run |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Token, komponen, aksesibilitas |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Versi + metrik gerbang |
 | [`docs/adr/`](docs/adr/) | 16 ADR (satu keputusan per file) |
-| [`db/schema.sql`](db/schema.sql) | DDL SQLite (52 tabel + 2 view) — **sudah dieksekusi** |
+| [`db/schema.sql`](db/schema.sql) | DDL SQLite (56 tabel + 2 view) — **sudah dieksekusi** |
 | [`db/seed.sql`](db/seed.sql) | Seed: provider, model, 16 rule kepatuhan, kategori, template |
 | [`skills/`](skills/) | 9 SKILL.md + manifest: hook-lab, script-shopee, visual-prompt, **eng3d-brief, eng3d-script-chain, eng3d-visual-spec, eng3d-cue-timing, scene-precheck, ref-teardown** |
 | [`mockups/`](mockups/) | Mockup HTML/PNG (papan produksi, wizard) |
@@ -53,7 +54,11 @@ Paket berversi & playbook algoritma (bisa diperbarui, difork, ditambah):
 
 ![packs](mockups/packs.png)
 
-Buka langsung di browser: `mockups/board.html`, `mockups/wizard.html`, `mockups/library.html`, `mockups/packs.html`.
+Pemeriksaan sistem sebelum instalasi (persetujuan per item):
+
+![preflight](mockups/preflight.png)
+
+Buka langsung di browser: `mockups/board.html`, `mockups/wizard.html`, `mockups/library.html`, `mockups/packs.html`, `mockups/preflight.html`.
 
 ## Tiga temuan yang membentuk desain ini
 
@@ -63,7 +68,7 @@ Buka langsung di browser: `mockups/board.html`, `mockups/wizard.html`, `mockups/
 
 ## Verifikasi yang sudah dijalankan
 
-- `db/schema.sql` + `db/seed.sql`: dieksekusi di SQLite 3.53.1 → 54 objek, 8 kategori, 16 paket, **39 uji constraint lulus** (inti, library, paket, adaptif, kategori 3D).
+- `db/schema.sql` + `db/seed.sql`: dieksekusi di SQLite 3.53.1 → 58 objek, 8 kategori, 16 paket, 13 requirement instalasi, **45 uji constraint lulus**.
 - Skill: frontmatter `name`/`description` valid (format Agent Skills), `manifest.json` parse, SKILL.md < 500 baris.
 - Mockup: dicek di browser headless (1440×900) — overflow horizontal 0, elemen terpotong 0.
 

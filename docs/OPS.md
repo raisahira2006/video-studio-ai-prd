@@ -24,6 +24,17 @@
 7. tauri build per target
 ```
 
+## 2b. Pemeriksaan sebelum instalasi (gerbang A & B)
+
+Detail lengkap di [INSTALL.md](INSTALL.md). Ringkas untuk rilis:
+
+| Gerbang | Implementasi | Kegagalan |
+|---|---|---|
+| A — installer | `src-tauri/windows/hooks.nsh` (`NSIS_HOOK_PREINSTALL`) untuk Windows; skrip pra-instal macOS/Linux; `.deb` mendeklarasikan `Depends` | hentikan sebelum menyalin file |
+| B — first run | `preflight.run` (Rust) → FFmpeg LGPL, encoder, Blender opsional, folder library, wizard API key | fitur terkait dinonaktifkan dengan banner |
+
+**Wajib di CI:** uji INS-01..INS-10 pada mesin bersih (VM tanpa WebView2 / tanpa ffmpeg) — lihat [QA.md](QA.md).
+
 ## 3. Target & artefak
 
 | OS | Artefak | Catatan |

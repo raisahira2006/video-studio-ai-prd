@@ -7,6 +7,7 @@ Setiap layar memuat: tujuan, elemen, validasi, state (loading/empty/error), dan 
 
 | Kode | Layar | FR |
 |---|---|---|
+| S-00 | Pemeriksaan sistem & persetujuan dependensi | FR-16 |
 | S-01 | Onboarding wizard | FR-01.2 |
 | S-02 | Dashboard | FR-01, FR-09.4 |
 | S-03 | Settings → Provider | FR-02 |
@@ -28,6 +29,16 @@ Setiap layar memuat: tujuan, elemen, validasi, state (loading/empty/error), dan 
 | S-19 | 3D Explainer (spec, cue, precheck) | FR-15 |
 
 ---
+
+## S-00 Pemeriksaan sistem (first run)
+
+- **Tujuan:** memastikan lingkungan siap sebelum aplikasi dipakai, dengan persetujuan eksplisit.
+- **Elemen:** tabel status (nama, versi dideteksi, status: siap/kurang/opsional), ukuran unduhan, sumber, tombol **Lihat perintah**, centang per item (hanya opsional), tombol **Pasang yang dipilih**, **Lewati opsional**, **Keluar**.
+- **Validasi:** item wajib tanpa centang → tombol "Lanjut" nonaktif dengan alasan; setelah pemasangan, verifikasi ulang otomatis.
+- **Error:** `E_DEP_MISSING`, `E_DEP_INSTALL_FAILED`, `E_PERMISSION`, `E_FFMPEG_GPL`, `E_OFFLINE`.
+- **State:** memeriksa (progress per item) · siap · sebagian (opsional dilewati) · gagal.
+- **Aksesibilitas:** seluruh alur dapat dioperasikan keyboard; status tidak hanya warna.
+- **Catatan:** setelah selesai, masuk ke S-01 (onboarding provider).
 
 ## S-01 Onboarding
 

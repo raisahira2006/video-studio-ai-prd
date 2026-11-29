@@ -1,6 +1,6 @@
 # DATABASE.md — Skema Database
-**Versi:** 1.5 · **Tanggal:** 2026-11-29 · **Turunan dari:** [PRD.md](PRD.md) v1.1 · [DECISIONS.md](DECISIONS.md)
-**Kebenaran eksekusi:** [`db/schema.sql`](../db/schema.sql) (DDL, 52 tabel + 2 view) dan [`db/seed.sql`](../db/seed.sql)
+**Versi:** 1.6 · **Tanggal:** 2026-11-29 · **Turunan dari:** [PRD.md](PRD.md) v1.1 · [DECISIONS.md](DECISIONS.md)
+**Kebenaran eksekusi:** [`db/schema.sql`](../db/schema.sql) (DDL, 56 tabel + 2 view) dan [`db/seed.sql`](../db/seed.sql)
 
 > Dokumen ini menjelaskan **mengapa** skema berbentuk demikian. Bila dokumen dan `schema.sql` berbeda, `schema.sql` yang menang dan dokumen wajib diperbaiki.
 
@@ -9,7 +9,7 @@
 Dijalankan pada SQLite 3.53.1 (host dev), hari ini:
 
 ```
-SCHEMA OK — 54 objek (52 tabel + 2 view)
+SCHEMA OK — 58 objek (56 tabel + 2 view)
 SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 track musik
 9/9 constraint test lulus:
   PASS shopee max_ai_level=1      PASS reject bad provider kind
@@ -27,6 +27,9 @@ SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 
   enum variabel eksperimen · revisi berstatus proposed · hapus proyek tidak menghapus eksperimen
 7/7 uji kategori 3D (v1.5): fact_claim · cue berbasis kata · scene pending/pass ·
   fps & biaya terukur · enum engine · rantai keputusan · cascade fact_claim
+6/6 uji installer (v1.6): menolak → tanpa fase copy_app · penolakan tercatat ·
+  semua wajib ok baru boleh lanjut · enum check_kind · approved hanya 0/1 ·
+  PK komposit (id, platform)
 ```
 
 *Catatan jujur:* ini verifikasi di **SQLite host Linux**, bukan di dalam build Tauri. Paritas SQLite desktop (bundled `rusqlite`) wajib diuji ulang di CI per OS (lihat QA.md).
@@ -136,7 +139,18 @@ Catatan: `project_pack_lock.pack_id` **bukan** FK ke `pack`, supaya menghapus pa
 | `shot` | `time_binding_json` `{sentenceId,word,nth,offsetS,lowConfidence}`, `motion_spec_json`, `scene_engine`, `number_source` | larangan detik absolut (aplikasi) |
 | `scene_file` | `check_status` (pending/pass/fail), `check_report_json`, `rendered_fps`, `render_cost_usd` | `fail` memblokir render |
 
-### 3.9 Biaya, musik, 3D/MCP, audit
+### 3.9 Pemeriksaan requirement & persetujuan instalasi (FR-16)
+
+| Tabel | Kunci | Kolom penting | Aturan |
+|---|---|---|---|
+| `requirement` | **PK(`id`,`platform`)** | `is_required`, `check_kind`, `check_spec_json`, `install_method`, `approx_size_mb`, `feature_gate` | satu ID bisa punya beberapa baris (RQ-01 per OS) |
+| `install_check` | `id` | `install_id`, `gate` (installer/first_run), `requirement_id` (`'RQ-04@windows'`), `status` (ok/missing/outdated/failed/skipped/declined) | satu baris per pemeriksaan |
+| `install_consent` | `id` | `requirement_id`, **`approved`** (0/1), `command_shown`, `source_url`, `size_mb` | bukti persetujuan; `install` menolak tanpa baris ini |
+| `install_event` | autoincrement | `phase` (check/consent/install_dep/verify/copy_app/first_run/done/abort), `ok`, `message` | `copy_app` hanya muncul bila semua wajib `ok` |
+
+Catatan desain: `requirement_id` disimpan sebagai string `'ID@platform'` agar tidak butuh FK komposit lintas dua kolom; integritas dijaga aplikasi + uji INS.
+
+### 3.10 Biaya, musik, 3D/MCP, audit
 
 | Tabel | Kunci | Kolom penting | Aturan |
 |---|---|---|---|

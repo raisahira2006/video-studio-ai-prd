@@ -474,6 +474,61 @@ CREATE TABLE IF NOT EXISTS activity_log (
 );
 CREATE INDEX IF NOT EXISTS ix_activity_entity ON activity_log(entity_type, entity_id);
 
+-- ---------------------------------------------------------- install check
+-- Requirement & hasil pemeriksaan sebelum/apress instalasi (FR-16)
+CREATE TABLE IF NOT EXISTS requirement (
+  id             TEXT NOT NULL,                  -- 'RQ-04','OQ-01'
+  platform       TEXT NOT NULL CHECK (platform IN ('windows','macos','linux','all')),
+  title          TEXT NOT NULL,
+  min_version    TEXT,
+  is_required    INTEGER NOT NULL DEFAULT 1 CHECK (is_required IN (0,1)),
+  check_kind     TEXT NOT NULL CHECK (check_kind IN
+                   ('os_version','arch','disk','registry','package','binary','encoder','path','api_key','webgl')),
+  check_spec_json TEXT NOT NULL DEFAULT '{}',
+  install_method TEXT CHECK (install_method IN ('bundled','winget','bootstrapper','os_package','manual','none')),
+  install_spec_json TEXT NOT NULL DEFAULT '{}',
+  approx_size_mb INTEGER,
+  feature_gate   TEXT,                           -- fitur yang dimatikan bila requirement opsional absen
+  doc_url        TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (id, platform)
+);
+
+CREATE TABLE IF NOT EXISTS install_check (
+  id             TEXT PRIMARY KEY,
+  install_id     TEXT NOT NULL,                  -- satu instalasi/mesin
+  gate           TEXT NOT NULL CHECK (gate IN ('installer','first_run')),
+  requirement_id TEXT NOT NULL,                  -- 'RQ-04@windows'
+  detected_version TEXT,
+  status         TEXT NOT NULL CHECK (status IN
+                   ('ok','missing','outdated','failed','skipped','declined')),
+  detail_json    TEXT NOT NULL DEFAULT '{}',
+  checked_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS ix_installcheck ON install_check(install_id, gate, status);
+
+CREATE TABLE IF NOT EXISTS install_consent (
+  id             TEXT PRIMARY KEY,
+  install_id     TEXT NOT NULL,
+  requirement_id TEXT NOT NULL,                  -- 'RQ-04@windows'
+  approved       INTEGER NOT NULL CHECK (approved IN (0,1)),
+  approved_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  command_shown  TEXT,                           -- perintah yang ditampilkan ke pengguna
+  source_url     TEXT,
+  size_mb        INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS install_event (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  install_id     TEXT NOT NULL,
+  at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  phase          TEXT NOT NULL CHECK (phase IN
+                   ('check','consent','install_dep','verify','copy_app','first_run','done','abort')),
+  requirement_id TEXT,
+  ok             INTEGER,
+  message        TEXT
+);
+
 -- ------------------------------------------------------------ fact table
 -- Angka di layar wajib berasal dari sini (CASE-3D-ENGINEERING P4)
 CREATE TABLE IF NOT EXISTS fact_claim (

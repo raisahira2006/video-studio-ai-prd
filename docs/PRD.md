@@ -51,6 +51,7 @@ Pembuat konten menggunakan **5–8 alat** untuk satu video: LLM untuk script, TT
 - Klien MCP (Blender, three.js) + MCP server eksposur.
 - **Library reusable**: resep flow produksi & script siap pakai (simpan, pakai ulang, edit, hapus).
 - **Paket berversi**: skill, resep, dan **playbook algoritma** yang dapat diperbarui, difork, ditambah, dipin, dan di-rollback tanpa rilis app.
+- **Instalasi berbasis pemeriksaan**: cek requirement sebelum pasang, persetujuan pengguna per item, hanya yang kurang dipasang (INSTALL.md).
 - **Kategori 3D Explainer**: cutaway mesin/sistem, cue menempel pada kata, precheck sebelum render (pola dipelajari dari skill komunitas, lihat CASE-3D-ENGINEERING.md).
 - **Loop adaptif**: impor metrik nyata → eksperimen satu variabel → usul revisi kerangka → setujui/rollback (kerangka berubah mengikuti lapangan).
 
@@ -306,6 +307,23 @@ Format: `ID | Kebutuhan | Kriteria penerimaan (terukur)`.
 
 **Batas keras:** scene 3D yang `check_status != 'pass'` tidak bisa dirender; angka tanpa `fact_claim` bersumber tidak bisa masuk overlay.
 
+### FR-16 Pemeriksaan Requirement Sebelum Instalasi
+
+| ID | Kebutuhan | Kriteria penerimaan |
+|---|---|---|
+| FR-16.1 | Installer memeriksa OS, arsitektur, ruang disk, dan dependensi wajib **sebelum** menyalin aplikasi | Bila cek gagal, 0 berkas aplikasi tertulis ke sistem |
+| FR-16.2 | Dependensi yang kurang ditampilkan lengkap | Dialog memuat nama, versi minimum, ukuran, sumber, metode (detail di INSTALL.md §6) |
+| FR-16.3 | Pemasangan dependensi **menunggu persetujuan** | Tanpa persetujuan → `E_DEP_MISSING`, instalasi berhenti |
+| FR-16.4 | Hanya yang belum ada yang dipasang | Mesin yang sudah lengkap → tidak ada pemasangan apa pun (INS-09) |
+| FR-16.5 | Tidak ada penerimaan EULA/ToS otomatis | Tidak memakai `--accept-*-agreements`; EULA installer pihak ketiga tampil ke pengguna |
+| FR-16.6 | Persetujuan per item | Item opsional (mis. Blender) bisa dicentang/dimatikan; item wajib tidak bisa dimatikan |
+| FR-16.7 | Verifikasi ulang setelah pemasangan | Semua dependensi wajib dicek lagi sebelum penyalinan file dimulai |
+| FR-16.8 | First-run memeriksa runtime yang tidak layak dipaksa installer | FFmpeg, encoder hardware, Blender, folder library, API key (wizard) |
+| FR-16.9 | Degradasi jelas untuk item opsional | Blender tidak ada → fitur 3D Blender nonaktif, jalur Three.js tetap jalan; ada banner penjelasan |
+| FR-16.10 | Gagal = berhenti dengan panduan | `E_DEP_INSTALL_FAILED` menampilkan log + perintah manual, tidak melanjutkan |
+
+**Batas keras:** installer tidak boleh menjalankan `sudo`/elevation sendiri tanpa penjelasan; tidak boleh mengunduh tanpa verifikasi checksum/tanda tangan.
+
 ### FR-11 Ekspor & Variant
 | ID | Kebutuhan | Kriteria penerimaan |
 |---|---|---|
@@ -385,4 +403,5 @@ mcp.scene.run/asset.render
 7. Dokumentasi turunan sinkron (tanpa nilai enum yang basi).
 8. Paket: bisa menambah playbook algoritma baru (dengan sumber & confidence), memperbarui paket, rollback, dan render ulang dengan lock tanpa perubahan hasil.
 9. Adaptif: eksperimen dengan sampel < 10 ditolak jadi kesimpulan; revisi kerangka hanya berstatus `proposed` sampai disetujui; rollback mengembalikan perilaku semula.
-10. Library: resep dapat dipakai pada proyek baru (model + template + langkah terisi); script library dapat disalin, diedit, dihapus, dan riwayat versinya ikut terhapus saat item dihapus.
+10. Instalasi: INS-01..INS-10 lulus — menolak persetujuan berarti 0 berkas aplikasi tertulis; mesin lengkap tidak memasang apa pun.
+11. Library: resep dapat dipakai pada proyek baru (model + template + langkah terisi); script library dapat disalin, diedit, dihapus, dan riwayat versinya ikut terhapus saat item dihapus.

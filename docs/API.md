@@ -276,6 +276,47 @@ Konvensi umum: semua payload JSON; waktu ISO-8601 UTC; uang `{amount: number, cu
 
 **Aturan:** `render.start` menolak bila `scene_file.check_status != 'pass'` atau ada angka di `motion_spec.numbers` tanpa `number_source`.
 
+### A.11 Pemeriksaan requirement & persetujuan (FR-16)
+
+```jsonc
+// preflight.run   (gerbang B; gerbang A berjalan di installer)
+{ "gate":"first_run" }
+→ { "ready":false,
+    "items":[
+      {"id":"RQ-08@all","title":"FFmpeg build LGPL","status":"missing","required":true,
+       "installMethod":"bundled","sizeMb":40},
+      {"id":"OQ-01@all","title":"Blender 4.2+","status":"missing","required":false,
+       "installMethod":"manual","sizeMb":320,"featureGate":"blender3d"},
+      {"id":"OQ-03@all","title":"API key provider","status":"missing","required":false,
+       "featureGate":"ai","note":"diisi lewat wizard onboarding"}
+    ]}
+
+// preflight.previewCommand   (WAJIB dipanggil sebelum minta persetujuan)
+{ "requirementId":"RQ-04@windows" }
+→ { "command":"winget install --id Microsoft.EdgeWebView2Runtime -e",
+    "sourceUrl":"https://aka.ms/webview2","sizeMb":72,"acceptsTerms":false }
+
+// preflight.consent
+{ "installId":"inst_01J","decision":[{"requirementId":"RQ-04@windows","approved":true},
+                                     {"requirementId":"OQ-01@all","approved":false}] }
+→ { "ok":true }
+
+// preflight.install
+{ "installId":"inst_01J","items":["RQ-04@windows"] }
+→ { "installed":["RQ-04@windows"],"failures":[],"verified":true }
+  | { "failures":[{"id":"RQ-04@windows","code":"E_DEP_INSTALL_FAILED","log":"…"}] }
+
+// preflight.status
+{ "installId":"inst_01J" }
+→ { "phase":"verify","readyForApp":true,"events":[{"phase":"consent","ok":true}] }
+```
+
+**Aturan keras:**
+1. `preflight.install` **menolak** item tanpa baris `install_consent` (approved=1) untuk `installId` yang sama.
+2. `preflight.install` menolak menjalankan perintah yang memuat `--accept-package-agreements`, `--accept-source-agreements`, `-y`, atau `--silent` untuk dependensi **sistem**; flag itu hanya boleh untuk item `bundled`.
+3. Status `readyForApp=true` hanya bila **semua** requirement `is_required=1` berstatus `ok`.
+4. Item opsional yang ditolak → `featureGate` terkait dinonaktifkan, bukan error.
+
 ---
 
 ## B. Provider adapter contract
@@ -347,6 +388,8 @@ type ErrCode = 'Retryable'|'RateLimited'|'AuthFailed'|'InvalidRequest'|'Fatal';
 | `framework.approve/rollback` | `{revisionId}` | `{packRef,status}` | **ya** |
 | `fact.add` / `script.chain.validate` | `{projectId,claim,…}` / `{scriptId}` | `{factId}` / `{ok,errors}` | tidak |
 | `cue.bind` / `scene.check` | `{shotId,sentenceId,word}` / `{sceneFileId}` | `{binding}` / `{status,errors}` | tidak |
+| `preflight.run/previewCommand` | `{gate}` / `{requirementId}` | `{items[]}` / `{command,sizeMb}` | tidak |
+| `preflight.consent/install` | `{installId,decision}` | `{installed[],failures[]}` | **ya** |
 
 Batasan: path hanya di bawah `library_root`; tool dengan konfirmasi menolak bila dipanggil tanpa `confirm: true`.
 

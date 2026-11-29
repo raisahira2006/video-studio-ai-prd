@@ -199,4 +199,20 @@ INSERT INTO pack_install (id, pack_id, version, channel, is_pinned, auto_check) 
   ('inst_recipe_3d','video-studio/recipe-explainer3d-65s','1.0.0','bundled',0,1),
   ('inst_expl_ret','video-studio/explainer-retention','1.0.0','bundled',0,1);
 
+-- ------------------------------------------------------- requirements (FR-16)
+INSERT INTO requirement (id, platform, title, min_version, is_required, check_kind, check_spec_json, install_method, install_spec_json, approx_size_mb, feature_gate, doc_url) VALUES
+  ('RQ-01','windows','Windows 10 1809+','10.0.17763',1,'os_version','{}','none','{}',NULL,NULL,'https://tauri.app/distribute/'),
+  ('RQ-01','macos','macOS 13+','13.0',1,'os_version','{}','none','{}',NULL,NULL,'https://tauri.app/distribute/'),
+  ('RQ-01','linux','glibc 2.35+ / Ubuntu 22.04+','2.35',1,'os_version','{}','none','{}',NULL,NULL,'https://tauri.app/distribute/'),
+  ('RQ-02','all','Arsitektur x86_64 atau arm64',NULL,1,'arch','{"allowed":["x86_64","aarch64"]}','none','{}',NULL,NULL,NULL),
+  ('RQ-03','all','Ruang disk minimum','800',1,'disk','{"min_free_mb":800}','none','{}',NULL,NULL,NULL),
+  ('RQ-04','windows','WebView2 Runtime','109',1,'registry','{"key":"HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients"}','winget','{"id":"Microsoft.EdgeWebView2Runtime"}',72,NULL,'https://developer.microsoft.com/microsoft-edge/webview2/'),
+  ('RQ-05','windows','VC++ 2015-2022 Redistributable x64','14.40',1,'registry','{"key":"HKLM\\SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x64","value":"Installed"}','bootstrapper','{"file":"vc_redist.x64.exe"}',25,NULL,NULL),
+  ('RQ-06','linux','libwebkit2gtk-4.1, libgtk-3, libayatana-appindicator3',NULL,1,'package','{"deb":["libwebkit2gtk-4.1-0","libgtk-3-0","libayatana-appindicator3-1"]}','manual','{"note":"aplikasi tidak menjalankan sudo"}',NULL,NULL,NULL),
+  ('RQ-08','all','FFmpeg build LGPL',NULL,1,'binary','{"binary":"ffmpeg","forbid_flags":["--enable-gpl"],"expect":"LGPL"}','bundled','{}',40,'render','https://ffmpeg.org/legal.html'),
+  ('OQ-01','all','Blender 4.2+ dengan addon MCP',NULL,0,'binary','{"binary":"blender"}','manual','{}',320,'blender3d','https://www.blender.org/'),
+  ('OQ-02','all','Encoder hardware (opsional)',NULL,0,'encoder','{"prefer":["h264_videotoolbox","h264_mf","h264_vaapi","h264_nvenc"]}','none','{}',NULL,'hw_encode',NULL),
+  ('OQ-03','all','API key provider (diisi saat onboarding)',NULL,0,'api_key','{}','none','{}',NULL,'ai','https://developer.mozilla.org'),
+  ('OQ-04','all','Dukungan WebGL2','2',0,'webgl','{}','none','{}',NULL,'gpu_backend',NULL);
+
 INSERT INTO schema_migrations (version, name) VALUES (1, 'initial-schema');
