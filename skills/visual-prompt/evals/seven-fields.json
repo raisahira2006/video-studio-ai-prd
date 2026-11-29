@@ -1,0 +1,15 @@
+{
+  "id": "visual-prompt/seven-fields",
+  "description": "Setiap shot wajib punya tujuh bagian lengkap dengan urutan tetap, camera/lens sebagai objek, dan provider_prompt yang dirakit dari bagian itu.",
+  "checks": [
+    {"type": "all_items_have", "path": "shots[*]", "fields": ["subject", "action", "setting", "camera", "lighting", "lens", "style", "provider_prompt"]},
+    {"type": "all_items_have", "path": "shots[*].camera", "fields": ["size", "move", "angle"]},
+    {"type": "all_items_have", "path": "shots[*].lens", "fields": ["focal", "depth"]},
+    {"type": "enum", "path": "shots[*].camera.size", "values": ["extreme close-up", "close-up", "medium close-up", "medium", "wide", "extreme wide"]},
+    {"type": "enum", "path": "shots[*].camera.move", "values": ["static", "slow push-in", "pull-back", "pan", "tracking", "orbit", "crane"]},
+    {"type": "enum", "path": "shots[*].camera.angle", "values": ["eye-level", "low", "high", "overhead", "dutch"]},
+    {"type": "enum", "path": "shots[*].lens.focal", "values": ["24mm", "35mm", "50mm", "85mm", "100mm"]},
+    {"type": "enum", "path": "shots[*].lens.depth", "values": ["shallow", "deep"]}
+  ],
+  "notes": "Tujuh bagian yang kosong = prompt prosa bebas. Eval ini yang mencegah model kembali ke kebiasaan lama."
+}

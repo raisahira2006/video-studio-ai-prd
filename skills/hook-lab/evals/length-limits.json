@@ -1,0 +1,12 @@
+{
+  "id": "hook-lab/length-limits",
+  "description": "Batas kata: line <= 12 kata, onScreen <= 7 kata, visual harus satu aksi, tanpa frasa pembuka terlarang.",
+  "checks": [
+    {"type": "max_words", "path": "variants[*].line", "max": 12},
+    {"type": "max_words", "path": "variants[*].onScreen", "max": 7},
+    {"type": "not_empty", "path": "variants[*].visual"},
+    {"type": "forbidden_phrases", "path": "variants[*].line",
+     "phrases": ["hai semuanya", "di video kali ini", "jangan lupa subscribe", "perkenalkan"]}
+  ],
+  "notes": "Batas kata dihitung setelah normalisasi spasi; emoji tidak dihitung sebagai kata."
+}

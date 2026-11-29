@@ -1,0 +1,11 @@
+{
+  "id": "visual-prompt/one-action",
+  "description": "Satu aksi per shot. Aksi ganda membuat gerakan tidak terbaca dalam 2-4 detik dan memicu artefak.",
+  "checks": [
+    {"type": "max_action_verbs", "path": "shots[*].action", "max": 1},
+    {"type": "forbidden_phrases", "path": "shots[*].action",
+     "phrases": ["lalu", "kemudian", "sambil", "dan juga", "setelah itu", "serta"]},
+    {"type": "max_words", "path": "shots[*].action", "max": 14}
+  ],
+  "notes": "Kata penghubung urutan dalam satu field action hampir selalu berarti dua aksi. Pecah menjadi dua shot."
+}

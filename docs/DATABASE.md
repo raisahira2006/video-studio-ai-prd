@@ -1,15 +1,20 @@
 # DATABASE.md — Skema Database
-**Versi:** 1.6 · **Tanggal:** 2026-11-29 · **Turunan dari:** [PRD.md](PRD.md) v1.1 · [DECISIONS.md](DECISIONS.md)
-**Kebenaran eksekusi:** [`db/schema.sql`](../db/schema.sql) (DDL, 56 tabel + 2 view) dan [`db/seed.sql`](../db/seed.sql)
+**Versi:** 1.7 · **Tanggal:** 2026-11-29 · **Turunan dari:** [PRD.md](PRD.md) v1.1 · [DECISIONS.md](DECISIONS.md)
+**Kebenaran eksekusi:** [`db/schema.sql`](../db/schema.sql) (DDL, 57 tabel + 6 view + 8 trigger) dan [`db/seed.sql`](../db/seed.sql)
 
 > Dokumen ini menjelaskan **mengapa** skema berbentuk demikian. Bila dokumen dan `schema.sql` berbeda, `schema.sql` yang menang dan dokumen wajib diperbaiki.
 
 ## 1. Status verifikasi
 
+**Diperbarui v1.7.** Angka lama di blok di bawah (16 rule, 5/5 & 6/6 uji manual)
+tidak lagi menjadi sumber kebenaran: seluruhnya digantikan oleh
+`python3 db/tests/conformance.py` (dapat dijalankan siapa pun, keluar dengan
+kode 1 bila gagal). Blok lama dipertahankan sebagai catatan riwayat.
+
 Dijalankan pada SQLite 3.53.1 (host dev), hari ini:
 
 ```
-SCHEMA OK — 58 objek (56 tabel + 2 view)
+SCHEMA OK — 58 objek (56 tabel + 2 view)          ← kondisi v1.6, lihat §1 untuk v1.7
 SEED OK  — 7 provider, 12 model, 16 rule kepatuhan, 3 kategori, 4 template, 3 track musik
 9/9 constraint test lulus:
   PASS shopee max_ai_level=1      PASS reject bad provider kind
@@ -156,7 +161,7 @@ Catatan desain: `requirement_id` disimpan sebagai string `'ID@platform'` agar ti
 |---|---|---|---|
 | `cost_ledger` | `id` | `provider_id`, `model_id`, `task`, `unit`, `qty`, `price_snapshot`, `amount_usd`, `status` | append-only |
 | `music_track` | `id` | `license_type` ∈ cml/royalty_free/owned/unknown, `commercial_ok` | `commercial_ok=0` memblokir TikTok (TT-05) |
-| `scene_file` | `id` | `engine` ∈ threejs/blender, `code_path`, `params_json` | scene = kode + parameter |
+| `scene_file` | `id` | **`shot_id`** (FK shot, NULL = scene bersama), `shot_index`, `engine` ∈ threejs/blender, `code_path`, `params_json` | scene = kode + parameter; `shot_id` memungkinkan laporan cacat per shot (FR-15.6) dan gerbang render per shot |
 | `mcp_server` | `id` | `transport`, `command/url`, `requires_confirm`, `status` | health-check |
 | `mcp_call_log` | `id` | `tool`, `args_json`, `ok`, `duration_ms` | jejak otomasi |
 | `activity_log` | autoincrement | `entity_type`, `entity_id`, `action`, `actor`, `detail_json` | audit perubahan penting |
@@ -167,6 +172,24 @@ Catatan desain: `requirement_id` disimpan sebagai string `'ID@platform'` agar ti
 |---|---|
 | `v_project_cost` | biaya terpakai vs `budget_limit` per proyek |
 | `v_variant_readiness` | jumlah temuan `fail` + status checklist per varian |
+| `v_project_script_gate` | skrip `approved` terakhir per proyek + `script_ok` (INV-01, dipakai UI & command) |
+| `v_scene_blockers` | scene ber-`check_status != 'pass'` yang memblokir render (FR-15.5) |
+| `v_project_render_gate` | **satu baris per proyek**: `script_ok`, `scene_blockers`, `compliance_fail_variants`, `can_render`. Gerbang render tunggal — UI dan command membaca baris yang sama |
+| `v_ruleset_freshness` | umur ruleset per profil (`age_days`), `stale` bila > 180 hari (FR-08.1), jumlah rule aktif |
+
+Mengapa `v_project_render_gate` ada: sebelumnya "boleh render atau tidak" harus
+dihitung ulang di UI, di command, dan di uji — tiga tempat yang bisa berbeda.
+Sekarang satu query; `render.start` menolak bila `can_render = 0`.
+
+## 4.1 Trigger & objek pendukung
+
+| Objek | Guna | Catatan |
+|---|---|---|
+| `trg_<tabel>_touch` (8 tabel) | menjaga `updated_at` saat UPDATE | tanpa ini kolom `updated_at` hanya hiasan |
+| `seed_meta` | mencatat versi seed/ruleset/schema baseline | `schema_migrations` tetap untuk migrasi berurutan (DATABASE §7) |
+
+Uji otomatis untuk semua objek di atas: `python3 db/tests/conformance.py`
+(57 tabel, 6 view, trigger, view gate, cascade library, kelengkapan ruleset).
 
 ## 5. Invariant aplikasi (tidak bisa ditegakkan DB → wajib uji)
 

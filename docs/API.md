@@ -276,6 +276,12 @@ Konvensi umum: semua payload JSON; waktu ISO-8601 UTC; uang `{amount: number, cu
 
 **Aturan:** `render.start` menolak bila `scene_file.check_status != 'pass'` atau ada angka di `motion_spec.numbers` tanpa `number_source`.
 
+**Kontrak scene → shot (dibuat eksplisit v1.2):** `scene_file.shot_id` menautkan scene
+ke shot. `NULL` berarti scene bersama (latar/transisi) dan tetap memblokir render
+proyek. `scene.check` mengembalikan `shot` yang **berasal dari `shot_index`** pada
+baris scene, bukan dari nomor yang dikarang runner — sehingga nomor shot di laporan
+cocok dengan yang dilihat pengguna di editor.
+
 ### A.11 Pemeriksaan requirement & persetujuan (FR-16)
 
 ```jsonc

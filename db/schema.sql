@@ -135,7 +135,16 @@ CREATE TABLE IF NOT EXISTS compliance_rule (
   severity       TEXT NOT NULL CHECK (severity IN ('error','warning','info')),
   check_kind     TEXT NOT NULL CHECK (check_kind IN
                    ('ai_level','asset_watermark','required_shot','duration','aspect',
-                    'music_license','title_card','disclosure','claim_lint','dynamic_content','account_type')),
+                    'music_license','title_card','disclosure','claim_lint','dynamic_content','account_type',
+                    -- v1.7: rule yang di COMPLIANCE.md ada tetapi belum punya mesin.
+                    'visual_duplicate',   -- SH-09 orisinalitas antar-proyek
+                    'product_category',   -- SH-11/SH-14 kategori produk dilarang
+                    'min_age_consent',    -- SH-12 individu < 18 tahun
+                    'likeness_consent',   -- SH-13 wajah sintetis / figur publik
+                    'music_content_id',   -- YT-07 musik tunduk Content ID
+                    'format_live',        -- TT-07 AI voice dilarang di LIVE
+                    'asset_origin',       -- TT-09 repost/stock berisiko
+                    'ad_slot')),          -- FB-03 iklan di dalam video
   params_json    TEXT NOT NULL DEFAULT '{}',
   message        TEXT NOT NULL,
   fix_hint       TEXT,
@@ -427,6 +436,11 @@ CREATE TABLE IF NOT EXISTS music_track (
 CREATE TABLE IF NOT EXISTS scene_file (
   id             TEXT PRIMARY KEY,
   project_id     TEXT REFERENCES project(id) ON DELETE CASCADE,
+  -- v1.7: scene terikat ke shot untuk deteksi cacat per shot (FR-15.6) dan
+  -- gerbang "scene fail memblokir render" pada shot itu saja. NULL-able agar
+  -- scene lama/proyek-wide tetap sah (mis. latar bersama).
+  shot_id        TEXT REFERENCES shot(id) ON DELETE CASCADE,
+  shot_index     INTEGER,                        -- urutan dalam proyek (laporan error per shot)
   engine         TEXT NOT NULL CHECK (engine IN ('threejs','blender')),
   code_path      TEXT NOT NULL,
   params_json    TEXT NOT NULL DEFAULT '{}',
@@ -438,6 +452,8 @@ CREATE TABLE IF NOT EXISTS scene_file (
   last_render_at TEXT,
   created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+CREATE INDEX IF NOT EXISTS ix_scene_project ON scene_file(project_id, check_status);
+CREATE INDEX IF NOT EXISTS ix_scene_shot ON scene_file(shot_id);
 
 CREATE TABLE IF NOT EXISTS mcp_server (
   id             TEXT PRIMARY KEY,
@@ -811,3 +827,115 @@ SELECT v.id AS variant_id, v.project_id, v.platform,
          WHERE pc.variant_id = v.id AND pc.completed_at IS NOT NULL) AS checklist_done,
        v.status
 FROM project_variant v;
+
+-- ===================================================== konformansi & audit
+-- v1.7 — trigger `updated_at` + view "siap" agar INV & GATE ditegakkan DB,
+-- bukan hanya ingatan implementor. Semuanya aditif: tidak mengubah kolom.
+
+-- `updated_at` yang tidak pernah berubah adalah jebakan: kolomnya ada, tetapi
+-- tidak ada yang menulisnya. Trigger menjaga satu-satunya sumber kebenaran.
+CREATE TRIGGER IF NOT EXISTS trg_app_settings_touch
+AFTER UPDATE ON app_settings FOR EACH ROW
+BEGIN UPDATE app_settings SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE key = NEW.key; END;
+
+CREATE TRIGGER IF NOT EXISTS trg_workspace_touch
+AFTER UPDATE ON workspace FOR EACH ROW
+BEGIN UPDATE workspace SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+
+CREATE TRIGGER IF NOT EXISTS trg_provider_touch
+AFTER UPDATE ON provider FOR EACH ROW
+BEGIN UPDATE provider SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+
+CREATE TRIGGER IF NOT EXISTS trg_task_model_touch
+AFTER UPDATE ON task_model FOR EACH ROW
+BEGIN UPDATE task_model SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+  WHERE scope_type = NEW.scope_type AND scope_id = NEW.scope_id AND task = NEW.task; END;
+
+CREATE TRIGGER IF NOT EXISTS trg_post_checklist_touch
+AFTER UPDATE ON post_checklist FOR EACH ROW
+BEGIN UPDATE post_checklist SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+
+CREATE TRIGGER IF NOT EXISTS trg_project_touch
+AFTER UPDATE ON project FOR EACH ROW
+BEGIN UPDATE project SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+
+CREATE TRIGGER IF NOT EXISTS trg_pipeline_recipe_touch
+AFTER UPDATE ON pipeline_recipe FOR EACH ROW
+BEGIN UPDATE pipeline_recipe SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+
+CREATE TRIGGER IF NOT EXISTS trg_script_library_touch
+AFTER UPDATE ON script_library FOR EACH ROW
+BEGIN UPDATE script_library SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+
+-- -------------------------------------------------------------- migrasi
+-- DATABASE.md §7 menyebut file bernomor 001_init.sql; sampai file itu ada,
+-- `schema.sql` adalah baseline dan dicatat di sini supaya `schema_migrations`
+-- tidak pernah kosong pada instalasi baru.
+CREATE TABLE IF NOT EXISTS seed_meta (
+  key            TEXT PRIMARY KEY,             -- 'ruleset' | 'seed' | 'schema_baseline'
+  value          TEXT NOT NULL,
+  applied_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+-- ------------------------------------------------ view keputusan render
+-- Dua gerbang yang paling mahal bila salah (render dengan skrip tidak disetujui,
+-- atau render scene 3D yang gagal precheck) diringkas menjadi SATU query yang
+-- bisa dipakai UI, CLI, dan uji — bukan tiga tempat yang bisa berbeda pendapat.
+
+-- V-1 (INV-01): hanya skrip `approved` yang hash-nya sama dengan hash proyek.
+CREATE VIEW IF NOT EXISTS v_project_script_gate AS
+SELECT p.id AS project_id,
+       s.id AS approved_script_id,
+       s.approved_hash,
+       s.approved_at,
+       CASE WHEN s.id IS NULL THEN 0 ELSE 1 END AS script_ok
+FROM project p
+LEFT JOIN script s ON s.project_id = p.id
+     AND s.status = 'approved'
+     AND s.approved_hash IS NOT NULL
+     AND s.version = (SELECT MAX(version) FROM script WHERE project_id = p.id AND status = 'approved');
+
+-- V-2 (FR-15.5): shot 3D yang scene-nya belum `pass` memblokir render.
+-- CATATAN SKEMA: `scene_file` terikat ke `project_id` (satu scene bisa dipakai
+-- beberapa shot), bukan ke `shot_id`. Karena itu blocker dihitung per proyek.
+-- Bila kelak scene perlu ditautkan per shot, tambahkan `scene_file.shot_id`
+-- (aditif) lalu ubah view ini — bukan sebaliknya.
+CREATE VIEW IF NOT EXISTS v_scene_blockers AS
+SELECT sc.project_id,
+       sc.id AS scene_file_id,
+       sc.shot_id,
+       COALESCE(sc.shot_index, sh.order_index) AS shot_index,
+       sc.engine,
+       sc.check_status
+FROM scene_file sc
+LEFT JOIN shot sh ON sh.id = sc.shot_id
+WHERE sc.project_id IS NOT NULL
+  AND sc.check_status <> 'pass';
+
+-- V-3 (GATE): satu baris per proyek — apakah boleh render, dan apa yang menahan.
+CREATE VIEW IF NOT EXISTS v_project_render_gate AS
+SELECT p.id AS project_id,
+       g.script_ok,
+       (SELECT COUNT(*) FROM v_scene_blockers b WHERE b.project_id = p.id) AS scene_blockers,
+       (SELECT COUNT(*) FROM v_variant_readiness r
+         WHERE r.project_id = p.id AND r.fail_count > 0) AS compliance_fail_variants,
+       CASE WHEN g.script_ok = 1
+             AND (SELECT COUNT(*) FROM v_scene_blockers b WHERE b.project_id = p.id) = 0
+             AND (SELECT COUNT(*) FROM v_variant_readiness r
+                   WHERE r.project_id = p.id AND r.fail_count > 0) = 0
+            THEN 1 ELSE 0 END AS can_render
+FROM project p
+JOIN v_project_script_gate g ON g.project_id = p.id;
+
+-- V-4 (FR-08.1): umur ruleset & kelengkapan aturan per profil dalam satu query.
+-- Umur dihitung dari `checked_date` (kapan isinya terakhir diverifikasi manusia),
+-- bukan `effective_date`, karena aturan bisa tetap berlaku tetapi tidak lagi
+-- mencerminkan kebijakan terbaru.
+CREATE VIEW IF NOT EXISTS v_ruleset_freshness AS
+SELECT rs.id AS ruleset_id, rs.profile_id, rs.version_label, rs.checked_date,
+       rs.is_current,
+       CAST(julianday('now') - julianday(rs.checked_date) AS INTEGER) AS age_days,
+       CASE WHEN julianday('now') - julianday(rs.checked_date) > 180 THEN 1 ELSE 0 END AS stale,
+       (SELECT COUNT(*) FROM compliance_rule r
+         WHERE r.ruleset_id = rs.id AND r.deprecated_on IS NULL) AS rule_count
+FROM compliance_ruleset rs;

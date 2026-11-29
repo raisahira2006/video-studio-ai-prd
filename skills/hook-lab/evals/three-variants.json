@@ -1,0 +1,13 @@
+{
+  "id": "hook-lab/three-variants",
+  "description": "Setiap pemanggilan hook-lab wajib mengembalikan tepat 3 varian, dan minimal satu varian berbeda arah (contrarian/result-first) dari yang lain.",
+  "checks": [
+    {"type": "length", "path": "variants", "equals": 3},
+    {"type": "distinct", "path": "variants[*].formula", "min_distinct": 2},
+    {"type": "exists_one_of", "path": "variants[*].formula", "values": ["result_first", "contrarian"]},
+    {"type": "enum", "path": "variants[*].goal", "values": ["completion", "save", "comment", "share"]},
+    {"type": "not_null", "path": "chosen"},
+    {"type": "range", "path": "chosen", "min": 0, "max": 2}
+  ],
+  "notes": "`chosen` harus menunjuk varian yang benar-benar ada; memilih indeks di luar 0..2 dianggap gagal."
+}

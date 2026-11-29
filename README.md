@@ -34,9 +34,10 @@ Bukan kode aplikasi. Ini sumber kebenaran yang bisa langsung dipakai untuk imple
 | [`docs/INSTALL.md`](docs/INSTALL.md) | **Cek requirement sebelum pasang**, persetujuan user per item, alur installer & first-run |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Token, komponen, aksesibilitas |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Versi + metrik gerbang |
-| [`docs/adr/`](docs/adr/) | 16 ADR (satu keputusan per file) |
-| [`db/schema.sql`](db/schema.sql) | DDL SQLite (56 tabel + 2 view) — **sudah dieksekusi** |
-| [`db/seed.sql`](db/seed.sql) | Seed: provider, model, 16 rule kepatuhan, kategori, template |
+| [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) | **Urutan slice S0–S12, mesin status, lapisan guard** — titik mulai untuk coding agent |
+| [`docs/adr/`](docs/adr/) | 20 ADR (satu keputusan per file; ADR-017..020 = library, paket, adaptif, cue-3D) |
+| [`db/schema.sql`](db/schema.sql) | DDL SQLite (57 tabel + 6 view + 8 trigger) — **dieksekusi uji otomatis**, termasuk view gerbang render |
+| [`db/seed.sql`](db/seed.sql) | Seed: provider, model, **34 rule kepatuhan**, 8 kategori, template, 24 requirement |
 | [`skills/`](skills/) | 9 SKILL.md + manifest: hook-lab, script-shopee, visual-prompt, **eng3d-brief, eng3d-script-chain, eng3d-visual-spec, eng3d-cue-timing, scene-precheck, ref-teardown** |
 | [`mockups/`](mockups/) | Mockup HTML/PNG (papan produksi, wizard) |
 
@@ -66,14 +67,37 @@ Buka langsung di browser: `mockups/board.html`, `mockups/wizard.html`, `mockups/
 2. **Affiliate = iklan menurut semua platform.** TikTok mewajibkan toggle komersial (hashtag tidak cukup), Meta mewajibkan label *Paid partnership* untuk tautan affiliate, YouTube memakai deklarasi *paid promotion*, dan Meta melarang title card di 3 detik pertama.
 3. **Kualitas berasal dari struktur, bukan model.** Hook 3 detik (ucapan ≠ teks layar), shot 2–4 detik, retensi long-form dengan re-hook, prompt visual 7 bagian, caption 2–4 kata — semuanya dikunci sebagai skill yang dieksekusi pipeline.
 
-## Verifikasi yang sudah dijalankan
+## Verifikasi — jalankan sendiri
 
-- `db/schema.sql` + `db/seed.sql`: dieksekusi di SQLite 3.53.1 → 58 objek, 8 kategori, 16 paket, **24 requirement instalasi**, 45 uji constraint lulus.
-- `db/check_parity.py`: uji paritas Windows/macOS/Linux → **LULUS** (setiap OS punya cek di kategori inti; jumlah per OS seimbang).
-- Skill: frontmatter `name`/`description` valid (format Agent Skills), `manifest.json` parse, SKILL.md < 500 baris.
-- Mockup: dicek di browser headless (1440×900) — overflow horizontal 0, elemen terpotong 0.
+Semua klaim di bawah bisa diperiksa tanpa mempercayai dokumen ini:
 
-Yang **belum** diverifikasi: build Tauri, render nyata dengan provider, paritas SQLite di dalam aplikasi, dan semua spike di `docs/RESEARCH.md` §9.
+```bash
+bash scripts/verify.sh              # semua gerbang sekaligus; exit 1 bila ada yang gagal
+# atau satu per satu:
+python3 db/tests/conformance.py     # 22 uji: DDL, trigger, view gerbang render, cascade, kelengkapan ruleset
+python3 db/check_parity.py          # paritas requirement per OS (cek MILIK sendiri, bukan hanya 'all')
+python3 skills/check_skills.py      # setiap eval & references yang dijanjikan manifest benar-benar ada
+python3 docs/tests/check_traceability.py   # setiap FR di PRD punya uji di QA
+python3 docs/tests/check_links.py          # tautan, sumber [n], ADR, dan angka dokumen tidak basi
+```
+
+Hasil terakhir (SQLite 3.53.1, 2026-11-29):
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Skema + seed | **57 tabel, 6 view, 8 trigger**, `foreign_key_check` kosong, `integrity_check ok` |
+| Uji konformansi | **22/22 lulus** — termasuk gerbang render (`v_project_render_gate`), `updated_at`, cascade library, scene↔shot |
+| Rule kepatuhan | **34 baris** (Shopee 14, TikTok 9, Meta 6, YouTube 5) — setiap rule `error`/`warning` di `COMPLIANCE.md` punya mesinnya |
+| Paritas instalasi | LULUS — tiap OS punya cek milik sendiri; 24 requirement |
+| Skill | 9/9 utuh — semua `evals/` & `references/` ada dan JSON-nya valid |
+| Traceability | 117/117 FR punya baris uji di `QA.md` (sebelumnya 69/116) |
+
+Setiap skrip pernah diuji dengan **kontrol negatif** (merusak data dengan sengaja)
+dan memang gagal — bukan uji yang selalu hijau.
+
+Yang **belum** diverifikasi: build Tauri, render nyata dengan provider, paritas
+SQLite di dalam aplikasi, dan semua spike di `docs/RESEARCH.md` §9. Lihat
+[`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) §1 untuk slice yang menutupnya.
 
 ## Bukan nasihat hukum
 

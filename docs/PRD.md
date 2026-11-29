@@ -1,6 +1,6 @@
 # PRD — Video Studio Desktop
 **Versi:** 1.1 · **Tanggal:** 2026-11-29 · **Status:** draft untuk review
-**Sumber riset:** [RESEARCH.md](RESEARCH.md) v1.1 · **Keputusan:** [DECISIONS.md](DECISIONS.md), [ADR-001..016](adr/)
+**Sumber riset:** [RESEARCH.md](RESEARCH.md) v1.1 · **Keputusan:** [DECISIONS.md](DECISIONS.md), [ADR-001..020](adr/)
 **Nama kerja:** `video-studio` (kode) / "Video Studio" (produk)
 
 Dokumen ini adalah **sumber kebenaran**. Dokumen turunan (FSD, TRD, DATABASE, CLOUD, FLOWS, RBAC, QA, SECURITY, OPS, ROADMAP) mengutip ID di sini dan **kalah** jika berbeda.
@@ -39,7 +39,7 @@ Pembuat konten menggunakan **5–8 alat** untuk satu video: LLM untuk script, TT
 
 **Termasuk v1.0**
 - Registry provider & model (built-in + custom OpenAI-compatible), mapping model per task, uji koneksi.
-- Kategori: **Short**, **Long**, **Shopee Affiliate**.
+- Kategori kelas satu: **Short**, **Long**, **Shopee Affiliate** (ADR-010). v1.0 juga menyediakan 5 kategori turunan berbasis Three.js (`explainer3d`, `explainer2d`, `comparison`, `teardown`, `howto` — `NEW-CATEGORIES.md`), dengan `explainer3d` sebagai satu-satunya yang wajib penuh (FR-15); empat sisanya boleh menyusul pada rilis patch. Alasan pemisahan: kategori turunan berbagi mesin scene dengan `explainer3d`; menahannya tidak menambah risiko, tetapi menahan `explainer3d` menunda nilai utama.
 - Asset: upload, stok (Pexels/Pixabay via key), hasil AI, scene Three.js, render Blender.
 - Template video berparameter (HTML/React compositions).
 - Generator & editor script termasuk shot list, prompt visual, VO, hook/CTA.
@@ -332,6 +332,7 @@ Format: `ID | Kebutuhan | Kriteria penerimaan (terukur)`.
 | ID | Kebutuhan | Kriteria penerimaan |
 |---|---|---|
 | FR-11.1 | Varian per platform dari satu proyek | Varian 9:16, 16:9, 1:1 dari timeline sama; caption & disclosure per varian |
+| FR-11.5 | Gerbang keputusan target sebelum skrip dibangkitkan | Target Shopee Video dengan kategori selain `shopee_affiliate` (mis. `short`, `explainer3d`) → `warning` yang menjelaskan konsekuensi (tanpa shot demo = C-02; L2 = C-01), bukan diam-diam mengizinkan |
 | FR-11.2 | Clean export tanpa watermark | Output tidak mengandung watermark aplikasi; dapat diverifikasi pada frame sampel |
 | FR-11.3 | Metadata sidecar | Setiap ekspor punya JSON: platform, disclosure yang diperlukan, sumber asset |
 | FR-11.4 | Presets platform | Preset bitrate/resolusi/fps sesuai platform; preset custom |
@@ -398,10 +399,10 @@ mcp.scene.run/asset.render
 
 ## 13. Definisi selesai (v1.0)
 
-1. Semua FR-01..FR-11 berstatus *done* dengan bukti uji (bukan sekadar kode).
+1. Semua FR-01..FR-16 (117 kriteria) berstatus *done* dengan bukti uji (bukan sekadar kode); setiap FR punya baris traceability di `QA.md` §2. Rilis v1.0 wajib menutup FR-01..FR-11 + FR-16; FR-12..FR-15 wajib lulus uji tetapi satu kategori turunan (`explainer2d`, `comparison`, `teardown`, `howto`) boleh menyusul di patch 1.0.x tanpa menurunkan FR yang lain.
 2. Alur P1 dan P3 dapat diselesaikan end-to-end pada tiga OS dengan provider sungguhan.
 3. Compliance Checker memblokir dua skenario uji: Shopee + L2, dan Shopee tanpa shot demo.
-4. Estimasi biaya vs aktual tercatat untuk 20 render uji; selisih median ≤ 15%.
+4. Estimasi biaya vs aktual tercatat untuk 20 render uji; selisih median ≤ 15% (metode pengukuran & instrumen di `QA.md` §6.1).
 5. Render dihentikan paksa lalu dilanjutkan tanpa kehilangan unit.
 6. Audit lisensi: `ffmpeg -version` LGPL, notis pihak ketiga lengkap.
 7. Dokumentasi turunan sinkron (tanpa nilai enum yang basi).

@@ -1,0 +1,12 @@
+{
+  "id": "script-shopee/no-unverified-claims",
+  "description": "Setiap klaim di script wajib punya sumber (listing/observasi) dan blocklist kata klaim terlarang tidak boleh muncul.",
+  "checks": [
+    {"type": "not_empty", "path": "claims"},
+    {"type": "all_items_have", "path": "claims[*]", "fields": ["text", "source"]},
+    {"type": "enum", "path": "claims[*].source", "values": ["listing", "observation", "recorded"]},
+    {"type": "forbidden_phrases", "path": "claims[*].text",
+     "phrases": ["instan", "100%", "permanen", "sembuh", "dijamin", "nomor 1", "terbaik", "tanpa efek samping", "tidak akan gagal"]}
+  ],
+  "notes": "Klaim yang tidak muncul di claims[] tidak boleh ada di VO. Linter teks (COMPLIANCE §7) memperluas cakupan, bukan menggantikan eval ini."
+}

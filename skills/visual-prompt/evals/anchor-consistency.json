@@ -1,0 +1,11 @@
+{
+  "id": "visual-prompt/anchor-consistency",
+  "description": "Anchor wajib ada dan muncul identik di setiap shot: produk/karakter tidak boleh berubah antar shot.",
+  "checks": [
+    {"type": "not_empty", "path": "anchor"},
+    {"type": "min_words", "path": "anchor", "min": 4},
+    {"type": "anchor_in_all", "path": "shots[*].subject", "anchor_path": "anchor", "notes": "Subjek produk/karakter wajib memuat frasa kunci anchor"},
+    {"type": "distinct", "path": "shots[*].style", "max_distinct": 1, "notes": "Grade dan gaya warna harus sama untuk satu proyek"}
+  ],
+  "notes": "Anchor adalah obat utama 'produk berubah di shot ke-4'. Bila style berbeda antar shot, eval gagal walau tidak ada batas keras lainnya."
+}

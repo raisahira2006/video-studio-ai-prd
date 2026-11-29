@@ -1,0 +1,15 @@
+# Skrip python/sql/shell dijalankan di Linux, macOS, dan Windows (CI matrix).
+# Tanpa ini, checkout Windows mengubah CRLF dan uji string di skema bisa gagal.
+*.sh   text eol=lf
+*.py   text eol=lf
+*.sql  text eol=lf
+*.yml  text eol=lf
+*.json text eol=lf
+
+# Mockup & PNG: biner, jangan diubah.
+*.png  binary
+*.jpg  binary
+*.mp4  binary
+
+# Dokumen: teks; perbedaan whitespace tidak berguna di diff.
+*.md   text

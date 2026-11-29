@@ -1,5 +1,5 @@
 # ERD.md — Entity Relationship Diagram
-**Versi:** 1.1 · Turunan dari [DATABASE.md](DATABASE.md) (DDL: `db/schema.sql`)
+**Versi:** 1.2 · Turunan dari [DATABASE.md](DATABASE.md) (DDL: `db/schema.sql`)
 
 ## 1. ERD inti (konfigurasi → produksi)
 
@@ -60,18 +60,25 @@ erDiagram
 | workspace → project | 1:N | FK | hapus workspace = cascade proyek |
 | provider → model | 1:N | FK + UNIQUE(provider, model_key) | model custom ikut provider |
 | task_model → model | N:1 | FK RESTRICT | model tidak bisa dihapus bila masih dipetakan |
-| project → script | 1:N (berversi) | UNIQUE(project, version) | hanya satu `approved` berlaku (aplikasi) |
+| project → script | 1:N (berversi) | UNIQUE(project, version) + view `v_project_script_gate` | hanya satu `approved` berlaku; view menyatukan hash & status |
 | project → variant | 1:N | UNIQUE(project, platform, aspect) | satu varian per target |
-| variant → compliance_check | 1:N | FK | evaluasi berulang, terbaru yang berlaku |
+| variant → compliance_check | 1:N | FK + view `v_variant_readiness` | evaluasi berulang, terbaru yang berlaku |
+| project → scene_file | 1:N | FK | scene terikat ke proyek (bukan shot); `v_scene_blockers` menandai yang gagal |
 | job → unit | 1:N | FK | unit per shot & jenis |
 | asset → usage | 1:N polimorfik | FK + PK komposit | GC membaca tabel ini |
 | project → product | N:1 opsional | FK SET NULL | hanya kategori affiliate wajib (aplikasi) |
 
 ## 3. Invariant yang tidak tampak di diagram
 
-- `project.ai_level = max(shot.ai_level)` (INV-02).
-- `render_job.script_hash = script.approved_hash` (INV-01).
-- Varian siap publikasi ⇔ `fail_count = 0` **dan** checklist selesai (INV-07).
+- `project.ai_level = max(shot.ai_level)` (INV-02) — dijaga command saat `shot` berubah; tidak ada view (agregasi lintas baris).
+- `render_job.script_hash = script.approved_hash` (INV-01) — **dibaca lewat `v_project_script_gate`**, dipaksa `render.start`.
+- Varian siap publikasi ⇔ `fail_count = 0` **dan** checklist selesai (INV-07) — `v_variant_readiness`.
+- Boleh render ⇔ `v_project_render_gate.can_render = 1` (skrip + scene + kepatuhan dalam satu baris).
+- Ruleset > 180 hari ⇒ `v_ruleset_freshness.stale = 1` (FR-08.1).
+
+Ini perubahan penting: tiga invariant yang dulu hanya tersirat di dokumen kini
+memiliki satu query yang bisa dipakai UI, command, dan uji — sehingga tidak bisa
+berbeda pendapat.
 - Kategori `shopee_affiliate` ⇒ `max_ai_level = 1` dan `required_shots ⊇ {product, usage, benefit}`.
 
 ## 4. Diagram state proyek & render

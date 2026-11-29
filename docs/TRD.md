@@ -1,5 +1,5 @@
 # TRD.md — Technical Requirements & Design
-**Versi:** 1.1 · Turunan dari [PRD.md](PRD.md) v1.1 · ADR-001..016 · DDL: `db/schema.sql`
+**Versi:** 1.2 · Turunan dari [PRD.md](PRD.md) v1.2 · ADR-001..020 · DDL: `db/schema.sql`
 
 ## 1. Arsitektur
 
@@ -74,7 +74,8 @@ sequenceDiagram
     participant N as Node renderer
     participant F as FFmpeg (LGPL)
     U->>R: render.start(project, variant, confirmedEstimate)
-    R->>R: cek script_hash == approved_hash; preflight error == 0
+    R->>R: cek script_hash == approved_hash; preflight error == 0; batas biaya
+    R->>R: cek scene.check_status == pass untuk shot 3D (FR-15.5)
     R->>R: buat render_job + price_snapshot per unit
     loop setiap shot × kind
         R->>P: request (dengan key dari keychain, retry+backoff)

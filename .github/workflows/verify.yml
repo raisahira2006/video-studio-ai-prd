@@ -1,0 +1,42 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  docs-and-schema:
+    name: Skema, skill, traceability (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Paritas SQLite: skrip dijalankan di tiga OS, bukan hanya Linux host dev.
+      # Ini yang menutup catatan jujur di DATABASE.md §1 tentang "belum diuji di build desktop".
+      - name: Skema & konformansi
+        run: python3 db/tests/conformance.py
+
+      - name: Paritas instalasi 3 OS
+        run: python3 db/check_parity.py
+
+      - name: Integritas skill
+        run: python3 skills/check_skills.py
+
+      - name: Traceability FR -> QA
+        run: python3 docs/tests/check_traceability.py
+
+      - name: Tautan & rujukan dokumen
+        run: python3 docs/tests/check_links.py
+
+      - name: Laporan SQLite
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 -c "import sqlite3; print('SQLite', sqlite3.sqlite_version)"

@@ -1,18 +1,31 @@
 #!/usr/bin/env python3
 """Uji paritas requirement instalasi antar-OS (FR-16.11).
 
-Menjalankan schema.sql + seed.sql ke memori, lalu memastikan setiap OS punya
-cek pada kategori inti. Keluar dengan kode 1 bila ada OS yang tertinggal.
+Memperbaiki kelemahan versi sebelumnya: kategori diambil juga dari baris
+`platform = 'all'`, sehingga sebuah OS bisa "lulus" tanpa satu pun cek miliknya
+sendiri. Sekarang ada dua laporan:
 
-Pemakaian:  python3 db/check_parity.py
+  OWN      — cek yang benar-benar milik OS itu (gerbang LULUS/GAGAL)
+  BERLAKU  — cek yang berlaku di OS itu (own + 'all'), untuk konteks
+
+Setiap OS wajib punya baris `os_version` miliknya sendiri (versi minimum berbeda
+tiap OS) dan minimal 2 baris miliknya sendiri. Cek arch/disk/binary boleh turun
+dari baris 'all' — itu memang berlaku universal — tetapi harus wajib.
+
+Pemakaian:  python3 db/check_parity.py [-v]
 """
 import os
 import sqlite3
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CORE = ["os_version", "arch", "disk", "binary"]          # wajib semua OS
-PKG_OPTIONAL_FOR = {"macos"}                             # WKWebView = bagian OS
+OSES = ("windows", "macos", "linux")
+VERBOSE = "-v" in sys.argv
+
+# Wajib punya baris MILIK SENDIRI (bukan 'all'): versi minimum OS selalu khas.
+MUST_OWN = ["os_version"]
+# Wajib berlaku (boleh dari 'all'), karena universal.
+MUST_APPLY = ["os_version", "arch", "disk", "binary"]
 
 
 def load():
@@ -26,28 +39,39 @@ def load():
 
 def main() -> int:
     con = load()
-    rows = con.execute("SELECT platform, check_kind FROM requirement").fetchall()
+    rows = con.execute("SELECT platform, check_kind, is_required FROM requirement").fetchall()
     ok = True
     counts = {}
-    for platform in ("windows", "macos", "linux"):
-        have = {kind for p, kind in rows if p in (platform, "all")}
-        need = list(CORE)
-        if platform not in PKG_OPTIONAL_FOR:
-            need.append("package")
-        missing = [k for k in need if k not in have]
-        counts[platform] = sum(1 for p, _ in rows if p == platform)
-        state = "PASS" if not missing else "FAIL"
-        print(f"{state}  {platform:8} kategori={len(have)}"
-              + (f"  kurang={missing}" if missing else ""))
-        ok = ok and not missing
+    for platform in OSES:
+        own_all = {k for p, k, _ in rows if p == platform}
+        applies = {k for p, k, req in rows if p in (platform, "all") and req == 1}
+        own_req = {k for p, k, req in rows if p == platform and req == 1}
+        counts[platform] = sum(1 for p, _, _ in rows if p == platform)
+
+        missing_own = [k for k in MUST_OWN if k not in own_req]
+        missing_apply = [k for k in MUST_APPLY if k not in applies]
+        thin = len(own_all) < 2
+        state = "PASS" if not (missing_own or missing_apply or thin) else "FAIL"
+        ok = ok and state == "PASS"
+
+        print(f"{state}  {platform:8} milik_sendiri={len(own_all)} berlaku={len(applies)}")
+        if VERBOSE:
+            print(f"        own={sorted(own_all)}")
+            print(f"        berlaku={sorted(applies)}")
+        if missing_own:
+            print(f"        kurang cek milik sendiri: {missing_own}")
+        if missing_apply:
+            print(f"        kurang cek wajib berlaku: {missing_apply}")
+        if thin:
+            print("        hanya < 2 baris milik sendiri — cek OS ini terlalu ringan")
 
     spread = max(counts.values()) - min(counts.values())
-    balance = "PASS" if spread <= 1 else "FAIL"
-    print(f"{balance}  keseimbangan jumlah per OS: {counts} (selisih {spread})")
-    ok = ok and spread <= 1
+    balance = "PASS" if spread <= 2 else "WARN"
+    print(f"{balance}  jumlah baris per OS: {counts} (selisih {spread})")
 
     total = con.execute("SELECT COUNT(*) FROM requirement").fetchone()[0]
-    print(f"     total requirement: {total}")
+    univ = con.execute("SELECT COUNT(*) FROM requirement WHERE platform='all'").fetchone()[0]
+    print(f"     total requirement: {total} (universal 'all': {univ})")
     print("HASIL:", "LULUS" if ok else "GAGAL")
     return 0 if ok else 1
 

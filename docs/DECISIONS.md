@@ -36,3 +36,23 @@ Semua dokumen turunan mengutip ID di tabel ini dan **tidak boleh** memutuskan ul
 | O6 | Deteksi watermark otomatis | (a) OCR/CLIP; (b) checklist manual | (b) checklist manual | Owner teknis |
 
 **Aturan:** O1–O6 tidak boleh dijanjikan ke pengguna akhir sebelum diputuskan di sini. Produk berjalan dengan default pada kolom "default".
+
+### 1.1 Tenggat keputusan (ditambahkan v1.2)
+
+Pertanyaan terbuka tanpa tenggat akan menggantung sampai rilis. Setiap O punya
+tanggal keputusan dan slice yang memaksanya; bila tanggal lewat, default menjadi
+keputusan final sampai ditinjau ulang.
+
+| ID | Harus diputuskan sebelum | Alasan tenggat | Bila lewat |
+|---|---|---|---|
+| O1 (upload otomatis) | awal slice S12 | menentukan apakah ada modul auth platform | pakai (c) ekspor manual untuk v1.0–v1.2 |
+| O2 (lisensi app) | sebelum rilis beta pertama | menentukan artefak & notis rilis | pakai (a) sekali beli, sumber tertutup |
+| O3 (model lokal) | awal slice S10 | menentukan apakah paket punya kind `model` | tunda ke v2 |
+| O4 (multi-user) | awal slice S7 | menentukan apakah RBAC masuk skema v1.0 | v1.0 single-user, RBAC di v1.1 |
+| O5 (musik) | awal slice S6 | `music_track.license_type` sudah mengasumsikan (b) | pakai (b) CML/lisensi pengguna |
+| O6 (deteksi watermark) | awal slice S8 | menentukan apakah ada `check_kind` OCR | checklist manual |
+
+**Catatan O2:** lisensi "sekali beli, sumber tertutup" bertabrakan dengan
+`README.md` yang menyebut dokumen CC BY 4.0 dan kode contoh MIT. Keduanya bisa
+hidup bersama, tetapi harus dinyatakan: **dokumen & skill** terbuka, **aplikasi**
+tertutup. Bila O2 kelak diputuskan OSS penuh, bagian ini diperbarui.

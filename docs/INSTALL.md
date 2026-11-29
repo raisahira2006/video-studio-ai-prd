@@ -100,9 +100,7 @@ Catatan: macOS **tidak** punya mekanisme hook pra-instal seperti NSIS. Karena it
 | Integrasi | menu, ikon, uninstall bersih | tidak ada integrasi; hapus manual |
 | Rekomendasi | **jalur utama** | jalur alternatif untuk pengguna tanpa hak root |
 
-### 4.3 Linux
-- Berkas `.deb` mendeklarasikan `Depends: libwebkit2gtk-4.1, libgtk-3-0, libayatana-appindicator3-1` sehingga paket manager menangani prasyarat (dengan persetujuan pengguna di terminal/apt).
-- `.AppImage` tidak bisa memaksa dependensi: first-run menampilkan daftar paket yang kurang + perintah `apt install` untuk disalin. **Aplikasi tidak menjalankan `sudo` sendiri.**
+**Nama paket per distro** (beda nama, sama fungsi): Debian/Ubuntu `libwebkit2gtk-4.1-0`, `libgtk-3-0`, `libayatana-appindicator3-1`; Fedora/RHEL `webkit2gtk4.1`, `gtk3`, `libayatana-appindicator-gtk3`; Arch `webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`. Daftar lengkap per distro disimpan di `requirement.check_spec_json` (RQ-06), bukan di kode.
 
 ## 5. Alur (dengan persetujuan)
 

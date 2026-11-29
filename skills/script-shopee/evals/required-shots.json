@@ -1,0 +1,14 @@
+{
+  "id": "script-shopee/required-shots",
+  "description": "Shot wajib Shopee: product, usage, benefit — semuanya footage asli, AI level <= 1, durasi total 15-60 detik.",
+  "checks": [
+    {"type": "contains_all", "path": "scenes[*].role", "values": ["product", "usage", "benefit"]},
+    {"type": "max", "path": "aiLevel", "value": 1},
+    {"type": "range", "path": "durationTargetS", "min": 15, "max": 60},
+    {"type": "min_count_where", "path": "scenes[*]", "where": {"role": "product"}, "min": 1, "field": "realFootage", "equals": true},
+    {"type": "min_count_where", "path": "scenes[*]", "where": {"role": "usage"}, "min": 1, "field": "realFootage", "equals": true},
+    {"type": "min_count_where", "path": "scenes[*]", "where": {"role": "benefit"}, "min": 1, "field": "realFootage", "equals": true},
+    {"type": "not_null", "path": "cta.text"}
+  ],
+  "notes": "Bila realFootage tidak dicatat per scene, eval menganggap gagal — lebih baik menolak render daripada mengirim video yang mematikan komisi."
+}
