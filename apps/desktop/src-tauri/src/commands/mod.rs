@@ -18,6 +18,7 @@ use media_core::db::DbStatus;
 use tauri::{Runtime, State};
 
 pub mod feature;
+pub mod provider_cmd;
 pub mod smoke;
 
 /// Hasil payload IPC: sukses membawa status skema, gagal membawa pesan yang

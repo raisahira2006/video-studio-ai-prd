@@ -44,6 +44,11 @@
     "resources": {
       "../../../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
       "../../../docs/adr/ADR-004-ffmpeg-lgpl-only.md": "licenses/ADR-004-ffmpeg-lgpl-only.md"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
     }
   }
 }

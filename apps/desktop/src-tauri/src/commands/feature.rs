@@ -19,6 +19,7 @@ use crate::state::AppState;
 use media_core::{
     adaptive, assets, compliance, export, install, library, packs, queue, scene, script, stage,
 };
+use rusqlite::OptionalExtension;
 use serde::Serialize;
 use tauri::{Manager, State};
 
@@ -198,8 +199,17 @@ pub fn brief_save(state: State<'_, AppState>, input: BriefInput) -> Result<(), S
             return Err("E_BRIEF_TOPIC_REQUIRED".into());
         }
         conn.execute(
+            // Upsert, bukan INSERT: brief hasil AI hampir selalu disimpan dua
+            // kali (draf lalu revisi). Dengan INSERT biasa, simpan kedua gagal
+            // di primary key dan pengguna melihat E_BRIEF_SAVE yang tidak
+            // menjelaskan apa pun.
             "INSERT INTO brief (id, project_id, topic, audience, tone, language)
-             VALUES (?1,?2,?3,?4,?5,COALESCE(?6,'id-ID'))",
+             VALUES (?1,?2,?3,?4,?5,COALESCE(?6,'id-ID'))
+             ON CONFLICT(id) DO UPDATE SET
+               topic = excluded.topic,
+               audience = excluded.audience,
+               tone = excluded.tone,
+               language = excluded.language",
             rusqlite::params![
                 input.id,
                 input.project_id,
@@ -211,6 +221,48 @@ pub fn brief_save(state: State<'_, AppState>, input: BriefInput) -> Result<(), S
         )
         .map_err(|e| format!("E_BRIEF_SAVE: {e}"))?;
         Ok(())
+    })
+}
+
+/// Brief terakhir sebuah proyek, atau `None` bila belum ada.
+///
+/// Tanpa ini, wizard tidak bisa memuat kembali brief yang sudah disimpan
+/// setelah aplikasi dibuka ulang — pengguna melihat brief "hilang" padahal
+/// barisnya ada di DB.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BriefView {
+    pub id: String,
+    pub project_id: String,
+    pub topic: String,
+    pub audience: Option<String>,
+    pub tone: Option<String>,
+    pub language: String,
+    pub key_points_json: String,
+}
+
+#[tauri::command]
+pub fn brief_get(state: State<'_, AppState>, project_id: String) -> Result<Option<BriefView>, String> {
+    with_db(&state, |conn| {
+        conn.query_row(
+            "SELECT id, project_id, topic, audience, tone, language, key_points_json
+             FROM brief WHERE project_id = ?1
+             ORDER BY created_at DESC, id LIMIT 1",
+            [project_id],
+            |r| {
+                Ok(BriefView {
+                    id: r.get(0)?,
+                    project_id: r.get(1)?,
+                    topic: r.get(2)?,
+                    audience: r.get(3)?,
+                    tone: r.get(4)?,
+                    language: r.get(5)?,
+                    key_points_json: r.get(6)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|e| format!("E_BRIEF_GET: {e}"))
     })
 }
 

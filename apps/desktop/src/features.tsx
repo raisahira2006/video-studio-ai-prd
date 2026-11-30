@@ -22,6 +22,84 @@ export type KanbanCard = {
 
 export type NextStep = { done: boolean; to?: string; blockedBy?: string }
 
+export type GenerateResult = {
+  text: string
+  modelId: string
+  modelDisplayName: string
+  latencyMs: number
+  usage: unknown
+}
+
+/**
+ * Ambil `topic` dari draf brief hasil AI. Draf bisa dua bentuk: JSON skema
+ * (topic/audience/tone/keyPoints) seperti yang diminta prompt, atau teks bebas
+ * bila model menjawab di luar skema. Keduanya diterima — pengguna tetap bisa
+ * mengedit, dan yang disimpan hanya yang benar-benar terbaca.
+ */
+function briefTopic(draft: string): string {
+  return briefField(draft, 'topic') ?? draft.trim().split('\n')[0]?.trim() ?? ''
+}
+
+function briefField(draft: string, key: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(draft.replace(/^```(?:json)?|```$/gm, '').trim())
+    if (parsed && typeof parsed === 'object') {
+      const v = (parsed as Record<string, unknown>)[key]
+      if (typeof v === 'string') return v
+    }
+  } catch {
+    /* bukan JSON: jatuh ke teks bebas */
+  }
+  return null
+}
+
+export type BriefView = {
+  id: string
+  projectId: string
+  topic: string
+  audience: string | null
+  tone: string | null
+  language: string
+  keyPointsJson: string
+}
+
+/** `key_points_json` dari DB: array string, atau [] bila rusak. */
+function briefKeyPoints(json: string): string[] {
+  try {
+    const v: unknown = JSON.parse(json)
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Ubah draf naskah (JSON skema atau teks bebas) menjadi `content_json` yang
+ * diterima server. Teks bebas jatuh ke bentuk `{hook, shots:[{vo}], cta}` supaya
+ * pengguna yang menulis manual tidak kehilangan isinya — server tetap
+ * memvalidasi bentuknya, jadi ini tidak melemahkan apa pun.
+ */
+function parseScriptDraft(draft: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(draft.replace(/^```(?:json)?|```$/gm, '').trim())
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed
+  } catch {
+    /* bukan JSON: diperlakukan sebagai teks */
+  }
+  const lines = draft
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+  const hook = lines[0] ?? ''
+  const cta = lines.length > 1 ? (lines[lines.length - 1] ?? '') : ''
+  const body = lines.slice(1, -1)
+  return {
+    hook,
+    shots: body.length > 0 ? body.map((vo) => ({ vo })) : [{ vo: hook }],
+    cta,
+  }
+}
+
 export type ScriptView = {
   id: string
   version: number
@@ -118,13 +196,23 @@ export function Kanban({ workspaceId }: { workspaceId: string }) {
           </div>
         ))}
       </div>
-      {selected && <Wizard projectId={selected} onChanged={board.reload} />}
+      {selected && (
+        <Wizard projectId={selected} workspaceId={workspaceId} onChanged={board.reload} />
+      )}
     </section>
   )
 }
 
 /** Wizard: mengikuti alur stage yang sama dengan kanban. */
-export function Wizard({ projectId, onChanged }: { projectId: string; onChanged: () => void }) {
+export function Wizard({
+  projectId,
+  workspaceId,
+  onChanged,
+}: {
+  projectId: string
+  workspaceId: string
+  onChanged: () => void
+}) {
   const stage = useAsync(() => invoke<string>('project_stage', { projectId }), [projectId])
   const next = useAsync(() => invoke<NextStep>('project_next_step', { projectId }), [projectId])
   const script = useAsync(() => invoke<ScriptView | null>('script_latest', { projectId }), [projectId])
@@ -137,11 +225,31 @@ export function Wizard({ projectId, onChanged }: { projectId: string; onChanged:
   const [cta, setCta] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
 
+  // Alur Ide → generate → tinjau → edit → simpan.
+  const [idea, setIdea] = useState('')
+  const [category, setCategory] = useState('short')
+  const [briefDraft, setBriefDraft] = useState('')
+  const [genMeta, setGenMeta] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  // Script: AI menyusun dari brief tersimpan, lalu pengguna meninjau.
+  const [scriptDraft, setScriptDraft] = useState('')
+  const [scriptMeta, setScriptMeta] = useState('')
+
+  // Brief yang benar-benar ada di DB. Dimuat ulang server: sumber kebenaran
+  // apakah tombol "susun naskah" boleh aktif.
+  const brief = useAsync(
+    () => invoke<BriefView | null>('brief_get', { projectId }),
+    [projectId],
+  )
+  const briefSaved = brief.value ?? null
+
   const reloadAll = () => {
     stage.reload()
     next.reload()
     script.reload()
     queueRows.reload()
+    brief.reload()
     onChanged()
   }
 
@@ -152,6 +260,21 @@ export function Wizard({ projectId, onChanged }: { projectId: string; onChanged:
       reloadAll()
     } catch (e) {
       setMsg(String(e))
+    }
+  }
+
+  /** Sama seperti `run`, tetapi menandai tombol sedang bekerja. */
+  async function act(fn: () => Promise<void>, okMsg?: string) {
+    setBusy(true)
+    setMsg(null)
+    try {
+      await fn()
+      if (okMsg) setMsg(okMsg)
+      reloadAll()
+    } catch (e) {
+      setMsg(String(e))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -174,19 +297,127 @@ export function Wizard({ projectId, onChanged }: { projectId: string; onChanged:
       )}
 
       <fieldset>
-        <legend>Brief</legend>
-        <input placeholder="Topik" value={topic} onChange={(e) => setTopic(e.target.value)} />
-        <button
-          type="button"
-          disabled={!topic.trim()}
-          onClick={() => run(() => invoke('brief_save', { input: { id: `b-${projectId}`, projectId, topic } }))}
-        >
-          Simpan brief
-        </button>
+        <legend>Ide &amp; Brief</legend>
+        {/*
+          Alur yang dimaksud produk: tulis ide + jenis → AI menyusun brief →
+          pengguna meninjau & mengedit → baru boleh lanjut. Sebelum ini, UI
+          meminta topik yang sudah jadi, sehingga guard E_BRIEF_MISSING terasa
+          seperti salah aplikasi padahal hanya urutannya yang terbalik.
+        */}
+        <textarea
+          placeholder="Tulis ide videonya, mis. review sepatu lari lokal untuk pemula"
+          rows={3}
+          value={idea}
+          onChange={(e) => setIdea(e.target.value)}
+        />
+        <div className="row">
+          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="short">Short (vertikal)</option>
+            <option value="long">Long (horizontal)</option>
+            <option value="shopee_affiliate">Affiliate produk</option>
+          </select>
+          <button
+            type="button"
+            disabled={busy || idea.trim().length < 8}
+            onClick={() =>
+              act(async () => {
+                const r = await invoke<GenerateResult>('brief_generate', {
+                  workspaceId,
+                  idea: idea.trim(),
+                  category,
+                })
+                setBriefDraft(r.text)
+                setGenMeta(`Brief disusun ${r.modelDisplayName} · ${r.latencyMs} ms — tinjau sebelum simpan`)
+              })
+            }
+          >
+            {busy ? 'Menyusun…' : 'Susun brief dengan AI'}
+          </button>
+        </div>
+
+        {briefDraft && (
+          <>
+            <p className="small muted">{genMeta}</p>
+            <textarea
+              rows={10}
+              className="mono"
+              value={briefDraft}
+              onChange={(e) => setBriefDraft(e.target.value)}
+              aria-label="Draf brief hasil AI — bisa diedit"
+            />
+            <div className="row">
+              <button
+                type="button"
+                disabled={busy || !briefTopic(briefDraft)}
+                onClick={() =>
+                  act(
+                    async () => {
+                        await invoke('brief_save', {
+                          input: {
+                            id: `b-${projectId}`,
+                            projectId,
+                            topic: briefTopic(briefDraft),
+                            audience: briefField(briefDraft, 'audience'),
+                            tone: briefField(briefDraft, 'tone'),
+                            language: 'id-ID',
+                          },
+                        })
+                      },
+                    'Brief disimpan. Sekarang bisa lanjut ke Script.',
+                  )
+                }
+              >
+                Simpan brief
+              </button>
+            </div>
+          </>
+        )}
+
+        {briefSaved && !briefDraft && (
+          <p className="small ok">
+            Brief tersimpan: <strong>{briefSaved.topic}</strong>
+            {briefSaved.audience && <span className="muted"> · {briefSaved.audience}</span>}
+            {briefSaved.tone && <span className="muted"> · {briefSaved.tone}</span>}
+          </p>
+        )}
+
+        {!briefDraft && (
+          <p className="muted small">
+            Belum ada draf baru. Susun dengan AI, atau tulis topik manual:
+            <input
+              placeholder="Topik ringkas"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+            />
+            <button
+              type="button"
+              disabled={busy || !topic.trim()}
+              onClick={() =>
+                act(
+                  async () => {
+                    await invoke('brief_save', {
+                      input: { id: `b-${projectId}`, projectId, topic },
+                    })
+                  },
+                  'Brief disimpan.',
+                )
+              }
+            >
+              Simpan topik
+            </button>
+          </p>
+        )}
       </fieldset>
 
       <fieldset>
         <legend>Script</legend>
+        {/*
+          Alur sama seperti brief: AI menyusun dari brief yang sudah disimpan,
+          pengguna meninjau & mengedit, baru disimpan sebagai versi. Menyimpan
+          konten baru selalu membuat versi baru (script_insert), sedangkan
+          menyunting versi yang sama memakai script_update — keduanya dari
+          server, UI tidak menebak nomor versi.
+        */}
         {script.value ? (
           <p className="small">
             v{script.value.version} · {script.value.status}
@@ -195,23 +426,99 @@ export function Wizard({ projectId, onChanged }: { projectId: string; onChanged:
         ) : (
           <p className="muted small">Belum ada script.</p>
         )}
-        <input placeholder="Hook" value={hook} onChange={(e) => setHook(e.target.value)} />
-        <input placeholder="CTA" value={cta} onChange={(e) => setCta(e.target.value)} />
-        <button
-          type="button"
-          disabled={!hook.trim() || !cta.trim()}
-          onClick={() =>
-            run(() =>
-              invoke('script_insert', {
-                projectId,
-                content: { hook, shots: [{ vo: hook }], cta },
-              }),
-            )
-          }
-        >
-          Simpan script
-        </button>
-        <button type="button" onClick={() => run(() => invoke('script_approve', { projectId }))}>
+
+        <div className="row">
+          <button
+            type="button"
+            disabled={busy || !briefSaved}
+            onClick={() =>
+              act(async () => {
+                if (!briefSaved) return
+                const r = await invoke<GenerateResult>('script_generate', {
+                  workspaceId,
+                  topic: briefSaved.topic,
+                  audience: briefSaved.audience,
+                  tone: briefSaved.tone,
+                  keyPoints: briefKeyPoints(briefSaved.keyPointsJson),
+                })
+                setScriptDraft(r.text)
+                setScriptMeta(
+                  `Naskah disusun ${r.modelDisplayName} · ${r.latencyMs} ms — tinjau sebelum simpan`,
+                )
+              })
+            }
+          >
+            {busy ? 'Menyusun…' : 'Susun naskah dengan AI'}
+          </button>
+          {!briefSaved && <span className="muted small">Simpan brief dulu.</span>}
+        </div>
+
+        {scriptDraft ? (
+          <>
+            <p className="small muted">{scriptMeta}</p>
+            <textarea
+              rows={12}
+              className="mono"
+              value={scriptDraft}
+              onChange={(e) => setScriptDraft(e.target.value)}
+              aria-label="Draf naskah hasil AI — bisa diedit"
+            />
+            <div className="row">
+              <button
+                type="button"
+                disabled={busy || !scriptDraft.trim()}
+                onClick={() =>
+                  act(
+                    async () => {
+                      // Simpan sebagai versi baru bila belum ada script, atau
+                      // sebagai revisi versi terakhir bila sudah ada. Konten yang
+                      // berubah otomatis menurunkan status approval (server yang
+                      // memutuskan) — itu sebabnya tombol setujui harus ditekan
+                      // lagi setelah edit.
+                      const content = parseScriptDraft(scriptDraft)
+                      if (script.value) {
+                        await invoke('script_update', { projectId, content })
+                      } else {
+                        await invoke('script_insert', { projectId, content })
+                      }
+                    },
+                    'Naskah tersimpan. Periksa, lalu setujui bila sudah pas.',
+                  )
+                }
+              >
+                Simpan naskah
+              </button>
+              <button
+                type="button"
+                disabled={busy || !scriptDraft.trim()}
+                onClick={() => setScriptDraft('')}
+              >
+                Buang draf
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <input placeholder="Hook" value={hook} onChange={(e) => setHook(e.target.value)} />
+            <input placeholder="CTA" value={cta} onChange={(e) => setCta(e.target.value)} />
+            <button
+              type="button"
+              disabled={!hook.trim() || !cta.trim()}
+              onClick={() =>
+                run(() =>
+                  invoke('script_insert', {
+                    projectId,
+                    content: { hook, shots: [{ vo: hook }], cta },
+                  }),
+                )
+              }
+            >
+              Simpan script manual
+            </button>
+          </>
+        )}
+
+        <button type="button" disabled={busy} onClick={() => run(() => invoke('script_approve', { projectId }))}>
           Setujui script
         </button>
       </fieldset>

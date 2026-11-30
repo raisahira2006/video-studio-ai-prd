@@ -10,6 +10,7 @@
 //! `.invoke_handler(...)` — bukan lewat anotasi di dalam makro.
 
 pub mod commands;
+pub mod keychain_os;
 pub mod state;
 pub mod ui_test;
 
@@ -62,6 +63,17 @@ pub fn builder<R: tauri::Runtime>() -> tauri::Builder<R> {
                 commands::feature::project_next_step,
                 commands::feature::project_set_stage,
                 commands::feature::brief_save,
+                commands::feature::brief_get,
+                commands::provider_cmd::provider_list,
+                commands::provider_cmd::provider_set_key,
+                commands::provider_cmd::provider_clear_key,
+                commands::provider_cmd::provider_test,
+                commands::provider_cmd::model_list,
+                commands::provider_cmd::model_add,
+                commands::provider_cmd::task_model_list,
+                commands::provider_cmd::task_model_set,
+                commands::provider_cmd::brief_generate,
+                commands::provider_cmd::script_generate,
                 commands::feature::script_latest,
                 commands::feature::script_insert,
                 commands::feature::script_update,

@@ -2,7 +2,7 @@
 //!
 //! Aturan dari dokumen, diterapkan apa adanya:
 //!
-//! ```
+//! ```text
 //! backoff = min(60s, 1s * 2^attempts) + jitter(0..500ms); batas 5 percobaan
 //! ```
 //!

@@ -5,6 +5,7 @@ import type { AppInfo as AppInfoT, DbStatusPayload } from '@videostudio/contract
 import { appInfo, dbStatus, isTauri } from './ipc'
 import './styles.css'
 import { Kanban, NewProject } from './features'
+import { ProviderSettings } from './settings'
 
 /**
  * S0 juga menampilkan **status fondasi**: DB terbuka, versi skema, integrity.
@@ -110,6 +111,9 @@ function Foundation() {
  * alasan blokir yang dikirim server.
  */
 function Studio() {
+  // Tab utama. Pengaturan ada di sini karena tanpa key & model, tombol
+  // generate di wizard hanya akan gagal dengan E_MODEL_NOT_SET.
+  const [tab, setTab] = useState<'studio' | 'settings'>('studio')
   const [workspaces, setWorkspaces] = useState<{ id: string; name: string }[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [ws, setWs] = useState<string | null>(null)
@@ -140,11 +144,34 @@ function Studio() {
   if (!ws) return <section className="card">Belum ada workspace.</section>
 
   return (
-    <section className="studio">
-      <NewProject workspaceId={ws} onCreated={() => setTick((t) => t + 1)} />
-      {/* key agar kanban memuat ulang saat proyek baru dibuat */}
-      <Kanban key={`${ws}-${tick}`} workspaceId={ws} />
-    </section>
+    <>
+      <nav className="tabs" aria-label="Bagian aplikasi">
+        <button
+          type="button"
+          className={tab === 'studio' ? 'tab on' : 'tab'}
+          onClick={() => setTab('studio')}
+        >
+          Studio
+        </button>
+        <button
+          type="button"
+          className={tab === 'settings' ? 'tab on' : 'tab'}
+          onClick={() => setTab('settings')}
+        >
+          Pengaturan
+        </button>
+      </nav>
+
+      {tab === 'settings' ? (
+        <ProviderSettings workspaceId={ws} />
+      ) : (
+        <section className="studio">
+          <NewProject workspaceId={ws} onCreated={() => setTick((t) => t + 1)} />
+          {/* key agar kanban memuat ulang saat proyek baru dibuat */}
+          <Kanban key={`${ws}-${tick}`} workspaceId={ws} />
+        </section>
+      )}
+    </>
   )
 }
 
