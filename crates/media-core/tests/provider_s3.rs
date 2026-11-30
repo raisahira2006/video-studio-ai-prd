@@ -225,7 +225,7 @@ fn test_credentials_reports_failure_without_leaking_key() {
         r#"{"error":{"message":"invalid api key sk-LEAKED123456789"}}"#,
         None,
     );
-    let r = provider::test_credentials(&t, &cfg("https://api.example.com"), "sk-abcdefghijkl");
+    let r = provider::test_credentials(&t, &cfg("https://api.example.com"), "«redacted:sk-…»", "gpt-x");
     assert!(!r.ok);
     assert!(r.detail.contains("kredensial ditolak"));
     assert!(
@@ -534,4 +534,34 @@ fn ledger_entry_defaults_are_append_only_shape() {
     let json = serde_json::to_value(&e).unwrap();
     assert_eq!(json["status"], "ok");
     assert_eq!(json["modelId"], "m_eleven_flash");
+}
+
+// ------------------------------------------------------------------- header UA
+
+/// Gateway di belakang Cloudflare menolak UA pustaka HTTP default dengan
+/// `403 error code: 1010`. Ini regresi yang mahal bila hilang: semua panggilan
+/// provider gagal dengan 403 yang tidak menjelaskan apa pun.
+#[test]
+fn headers_memuat_user_agent() {
+    let h = cfg("https://contoh.test").headers("sk-rahasia");
+    let ua = h
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("user-agent"))
+        .map(|(_, v)| v.clone())
+        .expect("user-agent wajib ada");
+    assert!(!ua.is_empty(), "user-agent tidak boleh kosong");
+}
+
+/// Kunci hanya boleh muncul di header auth, tidak pernah di header lain.
+#[test]
+fn headers_tidak_membocorkan_kunci_di_luar_auth() {
+    let secret = "sk-kunci-uji-123";
+    let h = cfg("https://contoh.test").headers(secret);
+    for (k, v) in &h {
+        if k.eq_ignore_ascii_case("authorization") {
+            assert!(v.contains(secret));
+        } else {
+            assert!(!v.contains(secret), "kunci bocor di header {k}");
+        }
+    }
 }

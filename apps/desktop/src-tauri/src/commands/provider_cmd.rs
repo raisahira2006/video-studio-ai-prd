@@ -216,10 +216,27 @@ pub fn provider_clear_key(state: State<'_, AppState>, provider_id: String) -> Re
 #[tauri::command]
 pub fn provider_test(state: State<'_, AppState>, provider_id: String) -> Result<provider::TestResult, String> {
     let store = OsStore;
-    let (kind, base_url, auth_ref) = with_db(&state, |conn| {
+    // Model ikut diambil: gateway OpenAI-compatible menolak permintaan tanpa
+    // model, dan uji kunci yang gagal karena itu akan tampak seperti "kunci
+    // salah" — diagnosis yang menyesatkan.
+    let (kind, base_url, auth_ref, test_model) = with_db(&state, |conn| {
         let row = provider_store::get_provider(conn, &provider_id)
             .map_err(|e| format!("E_PROVIDER_NOT_FOUND: {e}"))?;
-        Ok((row.kind, row.base_url, row.auth_ref))
+        let model: String = conn
+            .query_row(
+                "SELECT model_key FROM model
+                 WHERE provider_id = ?1 AND is_enabled = 1
+                 ORDER BY is_custom DESC, display_name LIMIT 1",
+                [&provider_id],
+                |r| r.get(0),
+            )
+            .map_err(|_| {
+                format!(
+                    "E_MODEL_MISSING: provider {provider_id} belum punya model aktif — \
+                     tambahkan model dulu sebelum menguji kunci"
+                )
+            })?;
+        Ok((row.kind, row.base_url, row.auth_ref, model))
     })?;
 
     let auth_ref = auth_ref.ok_or_else(|| "E_KEY_MISSING: simpan API key dulu".to_string())?;
@@ -237,7 +254,7 @@ pub fn provider_test(state: State<'_, AppState>, provider_id: String) -> Result<
         auth_scheme,
     };
 
-    let result = provider::test_credentials(&UreqPost, &cfg, &secret);
+    let result = provider::test_credentials(&UreqPost, &cfg, &secret, &test_model);
 
     with_db(&state, |conn| {
         conn.execute(

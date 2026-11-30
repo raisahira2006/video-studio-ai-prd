@@ -141,6 +141,13 @@ impl std::fmt::Display for ProviderError {
 /// Batas atas body respons yang mau dibaca (mencegah respons raksasa memakan RAM).
 pub const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 
+/// UA yang dikirim ke provider. Konstanta, bukan input pengguna.
+///
+/// Ada karena gateway di belakang Cloudflare (mis. my.vleee.net) menolak UA
+/// pustaka HTTP default dengan `403 error code: 1010`. Diuji lewat
+/// `headers_memuat_user_agent`.
+pub const USER_AGENT: &str = concat!("VideoStudio/", env!("CARGO_PKG_VERSION"));
+
 /// Timeout panggilan provider (bukan batas antrean; itu di S5).
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -198,9 +205,15 @@ impl ProviderConfig {
     }
 
     /// Header yang dikirim. Kunci **hanya** masuk header, tidak pernah URL.
+    ///
+    /// `user-agent` disertakan secara eksplisit: sebagian gateway di belakang
+    /// Cloudflare menolak UA pustaka HTTP default dengan 403 (kode 1010).
+    /// Nilainya konstanta aplikasi, bukan input pengguna, jadi tidak ada yang
+    /// bisa diselundupkan lewat sini.
     pub fn headers(&self, secret: &str) -> Vec<(String, String)> {
         vec![
             ("content-type".into(), "application/json".into()),
+            ("user-agent".into(), USER_AGENT.into()),
             (
                 self.auth_header.to_ascii_lowercase(),
                 format!("{}{}", self.auth_scheme, secret),
@@ -254,16 +267,25 @@ pub fn call<T: HttpTransport>(
 }
 
 /// `test()`: panggilan ringan untuk memvalidasi kredensial.
+///
+/// `model` wajib diisi: gateway OpenAI-compatible menolak permintaan tanpa
+/// model (`400 Missing model`), sehingga uji tanpa model akan melaporkan
+/// "kunci salah" padahal kuncinya benar. Inilah sebabnya parameter ini ada.
 pub fn test_credentials<T: HttpTransport>(
     transport: &T,
     cfg: &ProviderConfig,
     secret: &str,
+    model: &str,
 ) -> TestResult {
     let started = std::time::Instant::now();
     let req = CapabilityRequest {
-        model_key: String::new(),
+        model_key: model.to_string(),
         task: "test".into(),
-        payload: serde_json::json!({"messages":[{"role":"user","content":"ping"}],"max_tokens":1}),
+        payload: serde_json::json!({
+            "model": model,
+            "messages":[{"role":"user","content":"ping"}],
+            "max_tokens":1
+        }),
     };
     match call(transport, cfg, secret, &req) {
         Ok(r) => TestResult {
